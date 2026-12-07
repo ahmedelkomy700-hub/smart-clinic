@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -995,7 +995,7 @@ function home(){
   var t=today();
   var ta=apptSorted(db.appts.filter(function(a){return a.date===t}));
   var wait=ta.filter(function(a){return a.status==='محجوز'}).length;
-  var h=searchBar()+'<div class="grid"><div class="card"><div class="stat">'+db.patients.length+'</div><div class="muted" style="text-align:center">مريض</div></div>'+
+  var h=searchBar()+aiBox()+'<div class="grid"><div class="card"><div class="stat">'+db.patients.length+'</div><div class="muted" style="text-align:center">مريض</div></div>'+
    '<div class="card"><div class="stat">'+wait+'</div><div class="muted" style="text-align:center">متبقي اليوم</div></div></div>'+
    '<button class="b big" onclick="go(patients)">ملفات الأطفال</button>'+
    '<button class="b big" onclick="go(function(){apptForm()})">حجز موعد جديد</button>'+
@@ -1509,6 +1509,58 @@ function sqRun(){
   });
   box.innerHTML=h;
 }
+/* ---------- بحث عام في الإنترنت (للدكتور فقط، منفصل تماماً عن بيانات المرضى) ---------- */
+var AI_BUSY=false;
+function aiBox(){
+  if(isSecUI())return '';
+  return '<div class="card" style="border:2px dashed #b9c6d6">'+
+    '<div class="row"><b>🔎 اسأل سؤال عام</b><span class="tag">بحث في الإنترنت</span></div>'+
+    '<div class="muted" style="font-size:12px;margin:4px 0 6px">مش بيستخدم بيانات المرضى خالص. اكتب سؤال طبي عام والإجابة تظهر هنا.</div>'+
+    '<input id="aiq" placeholder="اكتب سؤالك… مثال: أعراض الحصبة عند الأطفال" style="width:100%">'+
+    '<button class="b" id="aib" style="margin-top:8px" onclick="aiAsk()">اسأل</button>'+
+    '<div id="air" style="margin-top:8px"></div>'+
+    '<div class="muted" style="font-size:11px;margin-top:6px">الإجابات دي معلومات عامة من الإنترنت، مش تشخيص ولا قرار طبي.</div>'+
+    '</div>';
+}
+function aiOut(h){var el=$('air');if(el)el.innerHTML=h}
+function aiRender(j){
+  j=j||{};
+  var note='<div class="muted" style="font-size:11px;margin-top:6px">معلومات عامة من الإنترنت، مش تشخيص ولا قرار طبي.</div>';
+  if(j.error==='no_results')return '<div class="muted" style="font-size:13px">'+esc(j.message||'مفيش نتائج من البحث دلوقتي. جرب صيغة تانية للسؤال.')+'</div>';
+  if(j.error||!j.answer)return '<div class="muted" style="font-size:13px">'+esc(j.message||'مش قادر أجيب إجابة دلوقتي. جرب تاني.')+'</div>';
+  var h='<div style="white-space:pre-wrap;font-size:14px">'+esc(j.answer)+'</div>';
+  var src=(j.sources||[]).filter(function(x){return x&&/^https?:\/\//i.test(String(x.url||''))});
+  if(src.length){
+    h+='<div style="margin-top:8px"><b style="font-size:13px">المصادر</b>';
+    src.forEach(function(x){h+='<div style="font-size:12px;margin-top:2px"><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title||x.url)+'</a></div>'});
+    h+='</div>';
+  }
+  return h+note;
+}
+function aiAsk(){
+  var q=(($('aiq')||{}).value||'').trim();
+  if(!q){aiOut('<div class="muted" style="font-size:13px">اكتب السؤال الأول.</div>');return}
+  if(AI_BUSY)return;
+  AI_BUSY=true;
+  var cfg=window.CLINIC_CLOUD||{};
+  var btn=$('aib');if(btn){btn.disabled=true;btn.textContent='بيدور...'}
+  var done=function(){AI_BUSY=false;var b=$('aib');if(b){b.disabled=false;b.textContent='اسأل'}};
+  aiOut('<div class="muted" style="font-size:13px">بيدور في الإنترنت...</div>');
+  (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
+    if(!tk){aiOut('<div class="muted" style="font-size:13px">لازم تسجل دخول الأول.</div>');done();return null}
+    return fetch(cfg.url+'/functions/v1/sc-ask',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:JSON.stringify({q:q})});
+  }).then(function(r){
+    if(!r)return null;
+    if(r.status===401){aiOut('<div class="muted" style="font-size:13px">ده للدكتور بس. سجل دخول بحساب الدكتور.</div>');done();return null}
+    if(r.status===429){aiOut('<div class="muted" style="font-size:13px">الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). استنى دقيقة وجرب تاني.</div>');done();return null}
+    if(!r.ok){aiOut('<div class="muted" style="font-size:13px">مش قادر أجيب إجابة دلوقتي. اتأكد من النت وجرب تاني.</div>');done();return null}
+    return r.json().then(function(j){return j});
+  }).then(function(j){
+    if(!j)return;
+    aiOut(aiRender(j));done();
+  }).catch(function(){aiOut('<div class="muted" style="font-size:13px">مش قادر أوصل للإنترنت. جرب تاني.</div>');done()});
+}
+
 function searchBar(){
   var ph=isSecUI()?'ابحث باسم الطفل أو رقم التليفون':'ابحث بالاسم أو التليفون أو التشخيص أو الملاحظات';
   return '<div class="card" style="padding:8px"><input id="sq" placeholder="'+ph+'" value="'+esc(SQ)+'" oninput="SQ=this.value;sqRun()" style="width:100%"><div id="sr"></div></div>';
