@@ -1,7 +1,7 @@
 {
-  "name": "العيادة الذكية",
-  "short_name": "العيادة الذكية",
-  "description": "العيادة الذكية: ملفات الأطفال، الزيارات، التطعيمات، التحاليل، خطة التغذية، المواعيد وحجز أولياء الأمور",
+  "name": "Smart Clinic",
+  "short_name": "Smart Clinic",
+  "description": "Smart Clinic: ملفات الأطفال، الزيارات، التطعيمات، التحاليل، خطة التغذية، المواعيد وحجز أولياء الأمور",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
@@ -11,7 +11,9 @@
   "background_color": "#f4efec",
   "theme_color": "#f4efec",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
