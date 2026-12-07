@@ -141,6 +141,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     location.reload();
   }
   window.clinicSignOut = signOut;
+  /* the current session token, refreshed if needed - used by the voice function */
+  window.clinicToken = async function () {
+    try {
+      if (!sb) return '';
+      var g = await sb.auth.getSession();
+      if (g && g.data && g.data.session) session = g.data.session;
+      return (session && session.access_token) || '';
+    } catch (e) { return ''; }
+  };
   function addSignOutBtn() {
     if (el('cloudOut')) return;
     var b = document.createElement('button');
@@ -692,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1571,8 +1580,13 @@ function sttSend(){
   var cfg=window.CLINIC_CLOUD||{};
   sttStatus('بيفرغ الكلام...');
   var fd=new FormData();fd.append('audio',blob,'clip.webm');fd.append('language','ar');
-  fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+cfg.anonKey,'apikey':cfg.anonKey},body:fd})
+  (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
+    if(!tk){alert('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.');reset();return null}
+    return fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:fd});
+  })
   .then(function(r){
+    if(!r)return null;
+    if(r.status===401){alert('لازم تسجل دخول بحساب الدكتور عشان تستخدم الكتابة بالكلام.');reset();return null}
     if(r.status===429){alert('الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). استنى دقيقة وجرب تاني.');reset();return null}
     if(r.status===413){alert('التسجيل كبير أوي. سجّل مدة أقصر.');reset();return null}
     if(!r.ok){alert('مش قادر أحوّل التسجيل. اتأكد من النت وجرب تاني.');reset();return null}
