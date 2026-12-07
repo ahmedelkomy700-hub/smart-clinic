@@ -692,7 +692,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1029,17 +1029,17 @@ function waOpen(pid,msg){
 function waAppt(aid){
   var a=db.appts.filter(function(x){return x.id===aid})[0];if(!a)return;
   var p=P(a.pid),nm=p?p.name:'الطفل';
-  waOpen(a.pid,'أهلاً، تذكير بموعد '+nm+' في العيادة يوم '+fdate(a.date)+' الساعة '+a.time+'. لو الموعد مش مناسب كلمنا. العيادة الذكية');
+  waOpen(a.pid,'أهلاً، تذكير بموعد '+nm+' في العيادة يوم '+fdate(a.date)+' الساعة '+a.time+'. لو الموعد مش مناسب كلمنا. Smart Clinic');
 }
 function waVacc(pid,vid){
   var p=P(pid);if(!p)return;
   var v=db.vsched.filter(function(x){return x.id===vid})[0];if(!v)return;
   var d=dobOf(p)?addMonths(dobOf(p),+v.m):'';
-  waOpen(pid,'أهلاً، تذكير بتطعيم '+p.name+': '+v.name+(d?' (موعده '+d+')':'')+'. لو التطعيم اتاخد في مكان تاني بلغنا. العيادة الذكية');
+  waOpen(pid,'أهلاً، تذكير بتطعيم '+p.name+': '+v.name+(d?' (موعده '+d+')':'')+'. لو التطعيم اتاخد في مكان تاني بلغنا. Smart Clinic');
 }
 function waPatient(pid){
   var p=P(pid);if(!p)return;
-  waOpen(pid,'أهلاً، بنطمن على '+p.name+' من العيادة الذكية. لو في أي استفسار أو حابب تحجز موعد كلمنا.');
+  waOpen(pid,'أهلاً، بنطمن على '+p.name+' من Smart Clinic. لو في أي استفسار أو حابب تحجز موعد كلمنا.');
 }
 
 /* ---- ملاحظة صوتية: تحويل الكلام لنص (ar-EG)، ولو المتصفح مش بيدعم نسجل الصوت ---- */
