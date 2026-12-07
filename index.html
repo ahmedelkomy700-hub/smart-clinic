@@ -692,7 +692,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1250,6 +1250,12 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<label>الأعراض (Symptoms)</label>'+chk('s',SYMS,v.syms)+'<input id="v_so" placeholder="أخرى" value="'+esc(v.symsOther)+'">'+
    '<label>شدة المرض (1 خفيف - 10 شديد)</label><select id="v_ill"><option value="">-</option>'+[1,2,3,4,5,6,7,8,9,10].map(function(n){return'<option'+(String(v.ill)===String(n)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
    '<div class="muted" style="font-size:12px;margin:2px 0 4px">تقدر تتكلم بدل ما تكتب: دوس ميك الكيبورد واتكلم.</div>'+
+   '<div class="card" style="border:1px solid #cfd8dc">'+
+   '<div class="row" style="justify-content:space-between;align-items:center"><b>🎙️ اكتب بالكلام</b><span class="tag" id="stt_tg">الشكوى</span></div>'+
+   '<div class="muted" style="font-size:12px;margin:4px 0 6px">دوس على الخانة اللي عايز تكتب فيها الأول، وبعدين سجّل. أقصى مدة دقيقتين. الصوت بيتبعت لخدمة خارجية (Groq) يتكتب، ومش بيتحفظ عندنا.</div>'+
+   '<button type="button" class="b s big" id="stt_b" style="width:100%" onclick="sttToggle()">🎙️ ابدأ التسجيل</button>'+
+   '<div class="row" style="justify-content:space-between;margin-top:4px"><span class="muted" id="stt_st" style="font-size:12px"></span><span class="muted" id="stt_tm" style="font-size:12px"></span></div>'+
+   '</div>'+
    '<label>الشكوى</label><textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
    '<label>الفحص والنتائج الإيجابية (Positive finding)</label><textarea id="v_pos">'+esc(v.pos||v.exam)+'</textarea>'+
    '<label>التشخيص</label>'+'<input id="v_dx" value="'+esc(v.diagnosis)+'">'+
@@ -1514,6 +1520,83 @@ function preVisitCard(id){
   var ln=vs.filter(function(v){return (v.notes||'').trim()})[0];
   h+='<div style="margin-top:6px"><b style="font-size:14px">آخر ملاحظة</b><div class="muted" style="font-size:13px">'+(ln?esc(String(ln.notes).slice(0,180)):'مفيش')+'</div></div>';
   return h+'</div>';
+}
+
+/* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
+var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000};
+var STT_NAMES={'v_c':'الشكوى','v_dx':'التشخيص','v_rx':'العلاج / الروشتة','v_n':'ملاحظات وخطة'};
+document.addEventListener('focusin',function(e){
+  var id=e.target&&e.target.id;
+  if(id&&STT_NAMES[id]){STT.target=id;var el=$('stt_tg');if(el)el.textContent=STT_NAMES[id];}
+});
+function sttStatus(t){var el=$('stt_st');if(el)el.textContent=t||''}
+function sttFmt(ms){var s=Math.floor(ms/1000);return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+(s%60)).slice(-2)}
+function sttTick(){
+  var el=$('stt_tm');if(el)el.textContent=sttFmt(Date.now()-STT.t0);
+  if(Date.now()-STT.t0>STT.MAX)sttStop();
+}
+function sttToggle(){
+  if(STT.rec){sttStop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){alert('المتصفح ده مش بيدعم التسجيل. استخدم كروم.');return}
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+    STT.stream=st;STT.chunks=[];STT.t0=Date.now();
+    try{STT.rec=new MediaRecorder(st,{mimeType:'audio/webm;codecs=opus'})}catch(e){STT.rec=new MediaRecorder(st)}
+    STT.rec.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks.push(e.data)};
+    STT.rec.onstop=sttSend;
+    STT.rec.start();
+    STT.timer=setInterval(sttTick,500);
+    var b=$('stt_b');if(b){b.textContent='⏹ إيقاف وإرسال';b.className='b d big'}
+    sttStatus('جاري التسجيل... اتكلم عادي.');
+  }).catch(function(e){
+    var m=(e&&e.name)||'';
+    if(m==='NotAllowedError'||m==='SecurityError')alert('المايك مش مسموح. من كروم: الإعدادات ← إعدادات الموقع ← الميكروفون ← سماح، وبعدين جرب تاني.');
+    else if(m==='NotFoundError')alert('مفيش مايك موجود على الجهاز.');
+    else alert('مش قادر أفتح المايك. اتأكد إن المايك شغال وجرب تاني.');
+  });
+}
+function sttStop(){
+  if(!STT.rec)return;
+  clearInterval(STT.timer);STT.timer=null;
+  try{STT.rec.stop()}catch(e){}
+  if(STT.stream){STT.stream.getTracks().forEach(function(t){t.stop()});STT.stream=null}
+  var b=$('stt_b');if(b){b.textContent='⏳ جاري التحويل...';b.disabled=true}
+  sttStatus('');
+}
+function sttSend(){
+  var blob=new Blob(STT.chunks,{type:'audio/webm'});
+  STT.chunks=[];STT.rec=null;
+  var reset=function(){var b=$('stt_b');if(b){b.textContent='🎙️ ابدأ التسجيل';b.className='b s big';b.disabled=false}var tm=$('stt_tm');if(tm)tm.textContent=''};
+  if(!blob.size){reset();return}
+  if(blob.size>25*1024*1024){alert('التسجيل كبير أوي. سجّل مدة أقصر (أقل من دقيقتين).');reset();return}
+  var cfg=window.CLINIC_CLOUD||{};
+  sttStatus('بيفرغ الكلام...');
+  var fd=new FormData();fd.append('audio',blob,'clip.webm');fd.append('language','ar');
+  fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+cfg.anonKey,'apikey':cfg.anonKey},body:fd})
+  .then(function(r){
+    if(r.status===429){alert('الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). استنى دقيقة وجرب تاني.');reset();return null}
+    if(r.status===413){alert('التسجيل كبير أوي. سجّل مدة أقصر.');reset();return null}
+    if(!r.ok){alert('مش قادر أحوّل التسجيل. اتأكد من النت وجرب تاني.');reset();return null}
+    return r.json();
+  })
+  .then(function(j){
+    if(!j)return;
+    var txt=(j.text||'').trim();
+    if(!txt){alert('مسجلش كلام واضح. جرب تاني واتكلم أقرب للمايك.');reset();return}
+    var f=$(STT.target);
+    if(f)f.value=(f.value?f.value.replace(/\s+$/,'')+' ':'')+txt;
+    var pts=j.points||[];
+    if(pts.length){
+      var n=$('v_n');
+      if(n){
+        var block='ملخص بالكلام (تلقائي):\n'+pts.map(function(p){return '• '+p}).join('\n');
+        n.value=(n.value?n.value.replace(/\s+$/,'')+'\n\n':'')+block;
+      }
+    }
+    sttStatus('تم ✓ راجع النص قبل الحفظ.');
+    setTimeout(function(){sttStatus('')},6000);
+    reset();
+  })
+  .catch(function(){alert('مش قادر أرسل التسجيل. اتأكد من النت وجرب تاني.');reset()});
 }
 
 /* ---------- ٤) التحاليل ---------- */
