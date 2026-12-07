@@ -551,7 +551,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     member = cached || { clinic_id: null, role: 'doctor', can_see_money: true };
     var total = 0, online = true;
     try {
-      var mr = await sb.from('clinic_members').select('sc_id,role,can_see_money').limit(1);
+      var mr = await sb.from('clinic_members').select('clinic_id,role,can_see_money').limit(1);
       if (mr.error) throw mr.error;
       if (mr.data && mr.data[0]) { member = mr.data[0]; lsSet(K_MEM, member); }
       total = await pull();
@@ -690,7 +690,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
