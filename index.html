@@ -690,7 +690,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1247,6 +1247,8 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<label>الأدوية المنتظمة (Regular medication)</label>'+chk('m',MEDS,v.meds)+'<input id="v_mo" placeholder="أخرى" value="'+esc(v.medsOther)+'">'+
    '<label>الأعراض (Symptoms)</label>'+chk('s',SYMS,v.syms)+'<input id="v_so" placeholder="أخرى" value="'+esc(v.symsOther)+'">'+
    '<label>شدة المرض (1 خفيف - 10 شديد)</label><select id="v_ill"><option value="">-</option>'+[1,2,3,4,5,6,7,8,9,10].map(function(n){return'<option'+(String(v.ill)===String(n)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
+   '<label>لغة الإملاء</label><select id="dic_lang" onchange="DICTLANG=this.value"><option value="en-US" selected>English</option><option value="ar-EG">عربي</option></select>'+
+   '<div class="muted" style="font-size:12px;margin:2px 0 4px">تقدر تتكلم بدل ما تكتب: دوس ميك الكيبورد واتكلم.</div>'+
    '<label>الشكوى</label>'+micRow('v_c')+'<textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
    '<label>الفحص والنتائج الإيجابية (Positive finding)</label><textarea id="v_pos">'+esc(v.pos||v.exam)+'</textarea>'+
    '<label>التشخيص</label>'+micRow('v_dx')+'<input id="v_dx" value="'+esc(v.diagnosis)+'">'+
@@ -1370,7 +1372,7 @@ function ageYears(p){var m=ageMonthsOf(p);return m==null?null:m/12}
 function pctOf(kind,sex,mo,val){var s3=lms(kind,sex,mo);var z=valZ(s3[0],s3[1],s3[2],val);return Math.round(ncdf(z)*1000)/10}
 
 /* ---------- ١) البحث الذكي ---------- */
-var SQ='',DICT={};
+var SQ='';
 function arDigits(x){return String(x||'').replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-0x0660)}).replace(/[\u06f0-\u06f9]/g,function(c){return String(c.charCodeAt(0)-0x06f0)})}
 function normAr(x){
   return arDigits(x).toLowerCase()
@@ -1513,15 +1515,16 @@ function preVisitCard(id){
   return h+'</div>';
 }
 
-/* ---------- ٣) الإملاء في الكشف ---------- */
+/* ---------- ٣) الإملاء في الكشف (لغة قابلة للاختيار، الافتراضي إنجليزي) ---------- */
+var DICT={}, DICTLANG='en-US';
 function micRow(fid){
-  return '<button type="button" class="b s" style="width:100%;margin:4px 0" onclick="dictate(\''+fid+'\')">🎤 إملاء بالكلام (عربي مصري)</button>';
+  return '<button type="button" class="b s" style="width:100%;margin:4px 0" onclick="dictate(\''+fid+'\')">🎤 إملاء بالكلام</button>';
 }
 function dictate(fid){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){alert('المتصفح ده مش بيدعم تحويل الكلام لنص. استخدم كروم.');return}
   if(DICT[fid]){try{DICT[fid].stop()}catch(e){}DICT[fid]=null;return}
-  var r=new SR();r.lang='ar-EG';r.interimResults=true;r.continuous=false;
+  var r=new SR();r.lang=DICTLANG||'en-US';r.interimResults=true;r.continuous=false;
   DICT[fid]=r;
   r.onresult=function(e){
     var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
