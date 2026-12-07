@@ -690,7 +690,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1563,6 +1563,7 @@ function labBand(d,ageY){
 }
 function labFlag(k,v,ageY){
   var d=labDef(k);if(!d)return null;
+  if(!d.src)return null; /* مفيش مدى موثّق بمصدر منشور = مفيش حكم مرتفع/منخفض */
   var band=labBand(d,ageY);
   var lo=band[2],hi=band[3],f='normal';
   if(v<lo)f='low';else if(v>hi)f='high';
@@ -1579,7 +1580,7 @@ function labsForm(arr){
   var h='<label>التحاليل الرقمية (بيتحدد مرتفع/طبيعي/منخفض لوحده)</label><div id="lab_rows">';
   rows.forEach(function(r,i){h+=labRowHtml(r,i)});
   h+='</div><button type="button" class="b s" onclick="labAdd()">+ تحليل</button>'+
-     '<div class="muted" style="font-size:11px;margin-bottom:6px">المدى الطبيعي إرشادي وبيختلف من معمل للتاني، راجعه مع ورقة المعمل.</div>';
+     '<div class="muted" style="font-size:11px;margin-bottom:6px">الرقم بيتسجل زي ما ورقة المعمل بتقول. علامة مرتفع/منخفض بتظهر بس للتحاليل اللي ليها مدى موثّق بمصدر منشور، والباقي بيتسجل من غير حكم.</div>';
   return h;
 }
 function labCount(){var n=0;while($('lk'+n))n++;return n}
