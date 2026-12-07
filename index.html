@@ -690,7 +690,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1636,7 +1636,7 @@ function nutrition(pid){
   var lw=vs.filter(function(v){return +v.weight>0})[0];
   var lh=vs.filter(function(v){return +v.height>0})[0];
   var mo=ageMonthsOf(p);
-  var h='<div class="card"><label>العمر (شهور)</label><input type="number" id="np_mo" value="'+(mo==null?'':mo)+'" oninput="npCalc(\''+pid+'\')">'+
+  var h='<div class="card"><div class="muted" style="font-size:12px;margin-bottom:8px">دي خطة استرشادية بيقترحها التطبيق، والدكتور هو اللي يعدّلها ويوافق عليها — مش روشتة.</div><label>العمر (شهور)</label><input type="number" id="np_mo" value="'+(mo==null?'':mo)+'" oninput="npCalc(\''+pid+'\')">'+
     '<div class="grid"><div><label>الوزن (كجم)</label><input type="number" step="0.1" id="np_w" value="'+(lw?esc(lw.weight):'')+'" oninput="npCalc(\''+pid+'\')"></div>'+
     '<div><label>الطول (سم)</label><input type="number" step="0.1" id="np_h" value="'+(lh?esc(lh.height):'')+'" oninput="npCalc(\''+pid+'\')"></div></div>'+
     '<label>الهدف</label><select id="np_g" onchange="npCalc(\''+pid+'\')"><option value="keep">ثبات الوزن</option><option value="gain">زيادة وزن</option><option value="lose">إنقاص وزن</option></select>'+
