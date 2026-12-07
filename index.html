@@ -690,7 +690,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1247,12 +1247,11 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<label>الأدوية المنتظمة (Regular medication)</label>'+chk('m',MEDS,v.meds)+'<input id="v_mo" placeholder="أخرى" value="'+esc(v.medsOther)+'">'+
    '<label>الأعراض (Symptoms)</label>'+chk('s',SYMS,v.syms)+'<input id="v_so" placeholder="أخرى" value="'+esc(v.symsOther)+'">'+
    '<label>شدة المرض (1 خفيف - 10 شديد)</label><select id="v_ill"><option value="">-</option>'+[1,2,3,4,5,6,7,8,9,10].map(function(n){return'<option'+(String(v.ill)===String(n)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
-   '<label>لغة الإملاء</label><select id="dic_lang" onchange="DICTLANG=this.value"><option value="en-US" selected>English</option><option value="ar-EG">عربي</option></select>'+
    '<div class="muted" style="font-size:12px;margin:2px 0 4px">تقدر تتكلم بدل ما تكتب: دوس ميك الكيبورد واتكلم.</div>'+
-   '<label>الشكوى</label>'+micRow('v_c')+'<textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
+   '<label>الشكوى</label><textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
    '<label>الفحص والنتائج الإيجابية (Positive finding)</label><textarea id="v_pos">'+esc(v.pos||v.exam)+'</textarea>'+
-   '<label>التشخيص</label>'+micRow('v_dx')+'<input id="v_dx" value="'+esc(v.diagnosis)+'">'+
-   '<label>العلاج / الروشتة (Treatment)</label>'+micRow('v_rx')+'<textarea id="v_rx" style="min-height:140px">'+esc(v.rx)+'</textarea>'+
+   '<label>التشخيص</label>'+'<input id="v_dx" value="'+esc(v.diagnosis)+'">'+
+   '<label>العلاج / الروشتة (Treatment)</label>'+'<textarea id="v_rx" style="min-height:140px">'+esc(v.rx)+'</textarea>'+
    labsForm(v.labsArr)+'<label>تحاليل وأشعة (نص حر)</label><textarea id="v_labs">'+esc(v.labs)+'</textarea>'+
    '<label>صور (روشتة مكتوبة بخط اليد، تحاليل، أشعة...)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" style="flex:1" onclick="Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="Android.gallery()">🖼 من المعرض</button></div><div id="phbox" style="margin-bottom:10px"></div>'+
    '<label>ملاحظات وخطة (Notes, plan)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" id="vo_b" style="flex:1" onclick="voToggle()">🎤 ابدأ التسجيل</button><button class="b s" style="flex:1" onclick="$(\'v_n\').value=\'\';VO.playOnly=null;curAudio=null;voAudioBox();voStatus(\'\')">مسح</button></div><div id="vo_st" class="muted" style="margin-bottom:6px"></div><div id="vo_au"></div><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
@@ -1513,30 +1512,6 @@ function preVisitCard(id){
   var ln=vs.filter(function(v){return (v.notes||'').trim()})[0];
   h+='<div style="margin-top:6px"><b style="font-size:14px">آخر ملاحظة</b><div class="muted" style="font-size:13px">'+(ln?esc(String(ln.notes).slice(0,180)):'مفيش')+'</div></div>';
   return h+'</div>';
-}
-
-/* ---------- ٣) الإملاء في الكشف (لغة قابلة للاختيار، الافتراضي إنجليزي) ---------- */
-var DICT={}, DICTLANG='en-US';
-function micRow(fid){
-  return '<button type="button" class="b s" style="width:100%;margin:4px 0" onclick="dictate(\''+fid+'\')">🎤 إملاء بالكلام</button>';
-}
-function dictate(fid){
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){alert('المتصفح ده مش بيدعم تحويل الكلام لنص. استخدم كروم.');return}
-  if(DICT[fid]){try{DICT[fid].stop()}catch(e){}DICT[fid]=null;return}
-  var r=new SR();r.lang=DICTLANG||'en-US';r.interimResults=true;r.continuous=false;
-  DICT[fid]=r;
-  r.onresult=function(e){
-    var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
-    var el=$(fid);if(el)el.value=(el.value?el.value+' ':'')+t;
-  };
-  r.onerror=function(e){
-    DICT[fid]=null;
-    var m=(e&&e.error)||'';
-    if(m==='not-allowed'||m==='service-not-allowed')alert('المايك مش مسموح. من كروم: الإعدادات ← إعدادات الموقع ← المايك ← سماح.');
-  };
-  r.onend=function(){DICT[fid]=null};
-  try{r.start()}catch(e){alert('مش قادر يبدأ الإملاء: '+e.message)}
 }
 
 /* ---------- ٤) التحاليل ---------- */
