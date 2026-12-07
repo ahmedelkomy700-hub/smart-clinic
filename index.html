@@ -690,7 +690,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1572,12 +1572,14 @@ function labFlag(k,v,ageY){
 function labRowHtml(r,i){
   var opts=LABS.map(function(l){return '<option value="'+l.k+'"'+(r.k===l.k?' selected':'')+'>'+l.n+' ('+l.u+')</option>'}).join('');
   return '<div class="row" style="gap:6px;margin:4px 0" id="lrow'+i+'"><select id="lk'+i+'" onchange="labCalc('+i+')" style="flex:2">'+opts+'</select>'+
-    '<input id="lv'+i+'" type="number" step="0.01" value="'+esc(r.v===undefined?'':r.v)+'" oninput="labCalc('+i+')" style="flex:1">'+
+    '<input id="lv'+i+'" type="number" step="0.01" placeholder="النتيجة" value="'+esc(r.v===undefined?'':r.v)+'" oninput="labCalc('+i+')" style="flex:1">'+
+    '<input id="lmin'+i+'" type="number" step="0.01" placeholder="من" value="'+(r.lo===undefined||r.lo===''||r.lo===null?'':esc(r.lo))+'" oninput="labCalc('+i+')" style="flex:1">'+
+    '<input id="lmax'+i+'" type="number" step="0.01" placeholder="إلى" value="'+(r.hi===undefined||r.hi===''||r.hi===null?'':esc(r.hi))+'" oninput="labCalc('+i+')" style="flex:1">'+
     '<span id="lf'+i+'" style="font-size:12px;min-width:64px;text-align:center"></span></div>';
 }
 function labsForm(arr){
   var rows=(arr&&arr.length)?arr:[{}];
-  var h='<label>التحاليل الرقمية (بيتحدد مرتفع/طبيعي/منخفض لوحده)</label><div id="lab_rows">';
+  var h='<label>التحاليل (اكتب مدى ورقة المعمل في من/إلى عشان يتحدد مرتفع/منخفض)</label><div id="lab_rows">';
   rows.forEach(function(r,i){h+=labRowHtml(r,i)});
   h+='</div><button type="button" class="b s" onclick="labAdd()">+ تحليل</button>'+
      '<div class="muted" style="font-size:11px;margin-bottom:6px">الرقم بيتسجل زي ما ورقة المعمل بتقول. علامة مرتفع/منخفض بتظهر بس للتحاليل اللي ليها مدى موثّق بمصدر منشور، والباقي بيتسجل من غير حكم.</div>';
@@ -1590,14 +1592,24 @@ function labAdd(){
   var d=document.createElement('div');d.innerHTML=labRowHtml({},n);
   box.appendChild(d.firstChild);
 }
+function labRange(i){
+  var a=$('lmin'+i),b=$('lmax'+i);
+  var lo=a?parseFloat(a.value):NaN,hi=b?parseFloat(b.value):NaN;
+  return {lo:isNaN(lo)?null:lo,hi:isNaN(hi)?null:hi};
+}
 function labCalc(i){
   var sel=$('lk'+i),val=$('lv'+i),out=$('lf'+i);
   if(!sel||!val||!out)return;
   var v=parseFloat(val.value);
-  var p=P(window.curLabPid||'');
-  var ageY=p?ageYears(p):0;
   if(isNaN(v)){out.textContent='';return}
-  var f=labFlag(sel.value,v,ageY==null?0:ageY);
+  var rg=labRange(i),f=null;
+  if(rg.lo!=null&&rg.hi!=null&&rg.hi>=rg.lo){
+    f={flag:v<rg.lo?'low':v>rg.hi?'high':'normal'};
+  }else{
+    var p=P(window.curLabPid||'');
+    var ageY=p?ageYears(p):0;
+    f=labFlag(sel.value,v,ageY==null?0:ageY);
+  }
   if(!f){out.textContent='';return}
   if(f.flag==='high'){out.textContent='مرتفع';out.style.color='#c0392b'}
   else if(f.flag==='low'){out.textContent='منخفض';out.style.color='#b8860b'}
@@ -1610,10 +1622,17 @@ function labsRead(){
     if(!sel||!val)continue;
     var v=parseFloat(val.value);
     if(isNaN(v))continue;
-    var p=P(window.curLabPid||'');
-    var ageY=p?ageYears(p):0;
-    var f=labFlag(sel.value,v,ageY==null?0:ageY)||{};
-    out.push({k:sel.value,n:f.name||sel.value,v:v,u:f.unit||'',lo:f.low,hi:f.high,flag:f.flag||'normal'});
+    var rg=labRange(i),def=labDef(sel.value)||{},f={};
+    if(rg.lo!=null&&rg.hi!=null&&rg.hi>=rg.lo){
+      f={name:def.n,unit:def.u,low:rg.lo,high:rg.hi,flag:v<rg.lo?'low':v>rg.hi?'high':'normal',src:'lab'};
+    }else{
+      var p=P(window.curLabPid||'');
+      var ageY=p?ageYears(p):0;
+      var fl=labFlag(sel.value,v,ageY==null?0:ageY);
+      if(fl)f={name:fl.name,unit:fl.unit,low:fl.low,high:fl.high,flag:fl.flag,src:def.src||''};
+      else f={name:def.n,unit:def.u,flag:'',src:''};
+    }
+    out.push({k:sel.value,n:f.name||sel.value,v:v,u:f.unit||'',lo:f.low,hi:f.high,flag:f.flag||'',src:f.src||''});
   }
   return out;
 }
@@ -1623,12 +1642,15 @@ function labsCard(id){
   if(!vs.length)return '';
   var v=vs[0];
   var h='<div class="card"><div class="row"><b>آخر التحاليل</b><span class="tag">'+fdate(v.date)+'</span></div>';
+  var fromLab=false,fromSrc='';
   v.labsArr.forEach(function(x){
+    var hasRg=(x.src&&x.lo!==undefined&&x.lo!==null&&x.hi!==undefined&&x.hi!==null);
     var col=x.flag==='high'?'#c0392b':x.flag==='low'?'#b8860b':'#1d6b2c';
-    var lab=x.flag==='high'?'مرتفع':x.flag==='low'?'منخفض':'طبيعي';
-    h+='<div class="row" style="font-size:13px"><span>'+esc(x.n)+'</span><span style="color:'+col+'"><b>'+esc(x.v)+' '+esc(x.u||'')+'</b> '+lab+'</span></div>';
+    var lab=x.flag==='high'?'مرتفع':x.flag==='low'?'منخفض':(x.flag==='normal'?'طبيعي':'');
+    if(hasRg){ if(x.src==='lab')fromLab=true; else fromSrc=x.src; }
+    h+='<div class="row" style="font-size:13px"><span>'+esc(x.n)+'</span><span style="color:'+(lab?col:'#1b2b2c')+'"><b>'+esc(x.v)+' '+esc(x.u||'')+'</b>'+(lab?' '+lab:'')+(hasRg?' <span style="font-size:11px">('+esc(x.lo)+'–'+esc(x.hi)+')</span>':'')+'</span></div>';
   });
-  h+='<div class="muted" style="font-size:11px">المدى الطبيعي إرشادي ('+(v.labsArr[0].lo!==undefined?esc(v.labsArr[0].lo)+'–'+esc(v.labsArr[0].hi):'')+' وبيختلف من معمل للتاني)</div></div>';
+  h+='<div class="muted" style="font-size:11px">'+(fromLab?'المدى اللي جانب كل تحليل هو اللي مكتوب في ورقة المعمل.':fromSrc?('المدى من مصدر منشور: '+esc(fromSrc)):'الأرقام مسجلة زي ورقة المعمل. مفيش حكم مرتفع/منخفض لحد ما تكتب مدى المعمل (من/إلى).')+'</div></div>';
   return h;
 }
 
