@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حجز موعد - العيادة الذكية</title>
+<meta name="theme-color" content="#0f8b8d">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f4f8fc;color:#1b2b2c}
+header{background:#0f8b8d;color:#fff;padding:18px 16px;text-align:center}
+header h1{margin:0;font-size:20px}
+main{padding:14px;max-width:520px;margin:0 auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+label{display:block;font-size:15px;margin:10px 0 4px;font-weight:bold}
+input,select{width:100%;padding:12px;border:1px solid #cfd8dc;border-radius:10px;font-size:16px;font-family:inherit}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:#0f8b8d;color:#fff;font-size:17px;font-weight:bold;margin-top:14px}
+button:disabled{opacity:.6}
+.muted{color:#5b6b6b;font-size:13px;line-height:1.6}
+#msg{margin-top:12px;font-size:15px;text-align:center}
+.ok{color:#1d6b2c;font-weight:bold}
+.err{color:#c0392b;font-weight:bold}
+</style>
+</head>
+<body>
+<header><h1>العيادة الذكية</h1></header>
+<main>
+<div class="card">
+  <div class="muted">اكتب بيانات طفلك واليوم اللي يناسبك، والعيادة هتأكد الموعد معاك بالتليفون. الصفحة دي للحجز بس ومفيش فيها أي بيانات طبية.</div>
+  <form id="f">
+    <label for="n">اسم الطفل</label>
+    <input id="n" required maxlength="60" autocomplete="name">
+    <label for="p">رقم الموبايل</label>
+    <input id="p" required inputmode="tel" maxlength="15" autocomplete="tel" placeholder="01xxxxxxxxx">
+    <label for="d">اليوم المطلوب</label>
+    <input id="d" type="date" required>
+    <label for="t">الوقت المفضل</label>
+    <select id="t"></select>
+    <label for="no">ملاحظة (اختياري)</label>
+    <input id="no" maxlength="80" placeholder="مثال: متابعة أو أول زيارة">
+    <button id="go" type="submit">إرسال طلب الحجز</button>
+  </form>
+  <div id="msg"></div>
+</div>
+<div class="card muted">لو محتاج تغيّر أو تلغي، كلم العيادة على نفس الرقم اللي بتحجز منه.</div>
+</main>
+<script>
+(function(){
+  var SB = "https://jgpvepphrpzmbiedagnd.supabase.co";
+  var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpncHZlcHBocnB6bWJpZWRhZ25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzUwNzAsImV4cCI6MjExMTU1MTA3MH0.Yh8OmE-wtvfZ4iYqZSrPK_J5nq-x85SDAaraQySfQ78";
+  var CID = 'aaaaaaaa-0000-4000-8000-000000000001';
+  var sel = document.getElementById('t');
+  for (var h = 10; h <= 21; h++) {
+    ['00','30'].forEach(function(m){
+      if (h === 21 && m === '30') return;
+      var v = (h<10?'0'+h:h) + ':' + m;
+      var o = document.createElement('option');
+      o.value = v; o.textContent = v;
+      sel.appendChild(o);
+    });
+  }
+  var dd = document.getElementById('d');
+  var t = new Date();
+  var minD = t.getFullYear() + '-' + ('0'+(t.getMonth()+1)).slice(-2) + '-' + ('0'+t.getDate()).slice(-2);
+  dd.min = minD; dd.value = minD;
+  function show(txt, cls){ var m = document.getElementById('msg'); m.className = cls||''; m.textContent = txt; }
+  document.getElementById('f').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var name = document.getElementById('n').value.trim();
+    var phone = document.getElementById('p').value.replace(/[^0-9]/g,'');
+    var date = dd.value;
+    var time = sel.value;
+    var note = document.getElementById('no').value.trim();
+    if (name.length < 2) { show('اكتب اسم الطفل', 'err'); return; }
+    if (phone.length < 8) { show('اكتب رقم موبايل صحيح', 'err'); return; }
+    if (!date) { show('اختار اليوم', 'err'); return; }
+    var id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    var row = { id: id, clinic_id: CID, deleted: false, data: { id: id, name: name, phone: phone, date: date, time: time, note: note, status: 'pending', at: new Date().toISOString() } };
+    var btn = document.getElementById('go');
+    btn.disabled = true; show('جاري الإرسال...', '');
+    fetch(SB + '/rest/v1/sc_requests', {
+      method: 'POST',
+      headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify([row])
+    }).then(function(r){
+      btn.disabled = false;
+      if (r.ok || r.status === 201) {
+        document.getElementById('f').reset();
+        dd.value = minD;
+        show('تم إرسال الطلب ✓ العيادة هتتواصل معاك لتأكيد الموعد.', 'ok');
+      } else {
+        show('مش قادر أبعت الطلب دلوقتي. جرب تاني أو كلم العيادة.', 'err');
+      }
+    }).catch(function(){
+      btn.disabled = false;
+      show('مفيش نت. جرب تاني لما الشبكة ترجع.', 'err');
+    });
+  });
+})();
+</script>
+</body>
+</html>
