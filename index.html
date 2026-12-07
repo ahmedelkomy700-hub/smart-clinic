@@ -690,7 +690,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -989,7 +989,7 @@ function home(){
    '<button class="b big" onclick="go(patients)">ملفات الأطفال</button>'+
    '<button class="b big" onclick="go(function(){apptForm()})">حجز موعد جديد</button>'+
    '<button class="b big s" onclick="go(function(){appts(today())})">كل المواعيد</button>'+reqBadge()+
-   '<div class="grid"><button class="b s" onclick="go(vaccHome)">💉 التطعيمات'+vaccLateCount()+'</button><button class="b s" onclick="go(function(){fees()})">💰 الحسابات</button></div>'+(isSecUI()?'':'<button class="b big s" onclick="go(report)">📊 تقرير الشهر</button>')+
+   '<div class="grid">'+(isSecUI()?'':'<button class="b s" onclick="go(vaccHome)">💉 التطعيمات'+vaccLateCount()+'</button>')+'<button class="b s" onclick="go(function(){fees()})">💰 الحسابات</button></div>'+(isSecUI()?'':'<button class="b big s" onclick="go(report)">📊 تقرير الشهر</button>')+
    '<h3>مواعيد اليوم - '+fdate(t)+'</h3>';
   if(!ta.length)h+='<div class="card muted">لا توجد مواعيد اليوم</div>';
   ta.forEach(function(a){h+=apptCard(a)});
@@ -1193,6 +1193,10 @@ function patient(id){
   var p=P(id);if(!p){goBack();return}
   setAcc(p);
   setT(p.name,true);
+  if(isSecUI()){
+    R('<div class="card"><div class="row"><b>'+esc(p.name)+'</b></div><div class="muted">'+esc(p.guardian)+' '+esc(p.phone)+'</div><div class="muted" style="margin-top:8px;font-size:12px">الاسم والتليفون بس. البيانات الطبية بيكتبها الدكتور في الكشف.</div><button class="b big" style="margin-top:10px" onclick="go(function(){patientForm(\''+id+'\')})">تعديل الاسم والتليفون</button></div>');
+    return;
+  }
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
   var h=preVisitCard(id)+'<div class="card"><div class="row"><b>'+esc(p.name)+'</b>'+(p.sex?'<span class="tag">'+esc(p.sex)+'</span>':'')+'</div>'+
