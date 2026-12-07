@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1408,13 +1408,33 @@ var SQSTOP=['مريض','مريضه','طفل','طفله','عيال','اطفال',
  'تطعيم','تطعيمات','تحصين','متاخر','متأخر','فايت','ناقص','مستحق','حساسيه','اليرجي','تحسس',
  'زياره','زيارات','اخر','النهارده','اليوم','امبارح','فلوس','حساب','مديون','بنات','اناث','انثي','بنت','ولاد','ذكور','ولد',
  'كحه','كحة','سعال','حراره','حرارة','سخونه','اسهال','قيء','ترجيع','طفح','صفير','ربو','صداع','مغص','بطن','التهاب','زور','اذن','عين','عندهم','عانين'];
+/* ---------- ١) البحث: الاسم (أي جزء) / التليفون / التشخيص / الملاحظات ---------- */
+/* a secretary's device holds name + phone only, so her search can only ever reach those */
+function sqFields(p,sec){
+  var f={name:normAr(p.name||''),phone:String(p.phone||'').replace(/[^0-9]/g,''),texts:[]};
+  if(sec)return f;
+  db.visits.forEach(function(v){
+    if(v.pid!==p.id)return;
+    var d=v.date?fdate(v.date):'';
+    if(v.diagnosis)f.texts.push({k:'تشخيص',t:normAr(v.diagnosis),raw:String(v.diagnosis),d:d});
+    if(v.complaint)f.texts.push({k:'شكوى',t:normAr(v.complaint),raw:String(v.complaint),d:d});
+    if(v.notes)f.texts.push({k:'ملاحظات',t:normAr(v.notes),raw:String(v.notes),d:d});
+  });
+  return f;
+}
+function sqSnippet(raw,needle){
+  var t=String(raw||'').replace(/\s+/g,' ').trim();
+  if(!needle)return t.slice(0,80);
+  var i=normAr(t).indexOf(needle);
+  if(i<0)return t.slice(0,80);
+  var s=Math.max(0,i-20);
+  return (s>0?'…':'')+t.slice(s,s+90)+(t.length>s+90?'…':'');
+}
 function sqSearch(raw){
   var q=normAr(raw);if(!q)return[];
-  var flt=[],why=[],nameParts=[];
-  var words=q.split(' ').filter(function(w){return w});
-  var digits=q.replace(/[^0-9]/g,'');
-  var onlyDigits=/^[0-9 ]+$/.test(q);
   var isSec=isSecUI();
+  var flt=[],why=[];
+  var digits=q.replace(/[^0-9]/g,'');
   /* سن */
   var m=q.match(/(?:فوق|اكبر من|اكبر|كبر من|اكثر من)\s*(\d+)/);if(m){var Y=+m[1];flt.push(function(p){var a=ageYears(p);return a!=null&&a>Y});why.push('فوق '+Y+' سنة')}
   m=q.match(/(?:تحت|اقل من|اصغر من|دون)\s*(\d+)/);if(m){var Y2=+m[1];flt.push(function(p){var a=ageYears(p);return a!=null&&a<Y2});why.push('تحت '+Y2+' سنة')}
@@ -1441,31 +1461,33 @@ function sqSearch(raw){
     /* فلوس */
     if(/مستحق|فلوس|حساب|مديون/.test(q)){flt.push(function(p){return balanceOf(p.id)>0});why.push('عليه مستحق')}
   }
-  /* اسم / تليفون */
-  if(digits.length>=4&&onlyDigits){
-    return db.patients.filter(function(p){return String(p.phone||'').replace(/[^0-9]/g,'').indexOf(digits)>=0})
-      .map(function(p){p._why='رقم تليفون';return p});
-  }
-  words.forEach(function(w){
-    if(SQSTOP.indexOf(w)>=0)return;
-    if(/^\d+$/.test(w))return;
-    if(/^(فوق|تحت|اكبر|اقل|اصغر|اكثر|دون)$/.test(w))return;
-    nameParts.push(w);
+  var words=q.split(' ').filter(function(w){return w});
+  var needles=words.filter(function(w){return SQSTOP.indexOf(w)<0&&!/^\d+$/.test(w)});
+  var out=[];
+  db.patients.forEach(function(p){
+    for(var i=0;i<flt.length;i++){try{if(!flt[i](p))return}catch(e){return}}
+    var f=sqFields(p,isSec);
+    var nameHit=false,phoneHit=false,tHit=null,missed=false;
+    if(digits.length>=3&&f.phone.indexOf(digits)>=0)phoneHit=true;
+    needles.forEach(function(w){
+      if(f.name.indexOf(w)>=0){nameHit=true;return}
+      if(!isSec){
+        for(var k=0;k<f.texts.length;k++){if(f.texts[k].t.indexOf(w)>=0){if(!tHit)tHit=f.texts[k];return}}
+      }
+      missed=true;
+    });
+    if(missed)return;
+    if(!needles.length&&!phoneHit&&!flt.length)return;
+    var lab=[];
+    if(why.length)lab.push(why.join('، '));
+    if(nameHit)lab.push('الاسم');
+    else if(phoneHit)lab.push('التليفون');
+    else if(tHit)lab.push(tHit.k+(tHit.d?' · '+tHit.d:''));
+    var p2={};for(var kk in p)p2[kk]=p[kk];
+    p2._why=lab.join(' · ');
+    if(tHit&&!nameHit&&!phoneHit)p2._snip=sqSnippet(tHit.raw,needles[0]);
+    out.push(p2);
   });
-  var out=db.patients.filter(function(p){
-    for(var i=0;i<flt.length;i++){try{if(!flt[i](p))return false}catch(e){return false}}
-    if(nameParts.length){
-      var nm=normAr(p.name);
-      for(var j=0;j<nameParts.length;j++){if(nm.indexOf(nameParts[j])<0)return false}
-    }
-    return true;
-  });
-  if(!flt.length&&!nameParts.length){
-    out=db.patients.filter(function(p){return patCorpus(p).indexOf(q)>=0});
-    out.forEach(function(p){p._why='مطابقة نص'});
-  }else{
-    out.forEach(function(p){p._why=why.join('، ')});
-  }
   out.sort(function(a,b){var x=normAr(a.name),y=normAr(b.name);return x<y?-1:1});
   return out;
 }
@@ -1478,24 +1500,18 @@ function sqRun(){
   if(!r.length){box.innerHTML='<div class="muted" style="font-size:13px;margin-top:6px">مفيش نتائج لـ «'+esc(raw)+'»</div>';return}
   var h='<div class="muted" style="font-size:12px;margin-top:6px">'+r.length+' نتيجة</div>';
   r.slice(0,25).forEach(function(p){
-    h+='<div class="card" style="margin:6px 0;padding:10px" onclick="go(function(){patient(\''+p.id+'\')})"><div class="row"><b>'+esc(p.name)+'</b><span class="tag">'+esc(ageOf(p)||'')+'</span></div>'+
-      '<div class="muted" style="font-size:13px">'+esc(p.phone||'')+(p._why?' · '+esc(p._why):'')+'</div></div>';
+    h+='<div class="card" style="margin:6px 0;padding:10px" onclick="go(function(){patient(\''+p.id+'\')})">'+
+      '<div class="row"><b>'+esc(p.name)+'</b><span class="tag">'+esc(ageOf(p)||'')+'</span></div>'+
+      (p.phone?'<div class="muted" style="font-size:13px">'+esc(p.phone)+'</div>':'')+
+      (p._why?'<div class="muted" style="font-size:12px">'+esc(p._why)+'</div>':'')+
+      (p._snip?'<div style="font-size:13px;margin-top:2px">'+esc(p._snip)+'</div>':'')+
+      '</div>';
   });
   box.innerHTML=h;
 }
-function sqMic(){
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){alert('المتصفح ده مش بيدعم تحويل الكلام لنص. استخدم كروم.');return}
-  var r=new SR();r.lang='ar-EG';r.interimResults=false;r.continuous=false;
-  r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;SQ=t;var el=$('sq');if(el)el.value=t;sqRun()};
-  r.onerror=function(){};
-  try{r.start()}catch(e){}
-}
 function searchBar(){
-  if(isSecUI()){
-    return '<div class="card" style="padding:8px"><div class="row" style="gap:6px"><input id="sq" placeholder="ابحث باسم الطفل أو رقم التليفون" value="'+esc(SQ)+'" oninput="SQ=this.value;sqRun()" style="flex:1"><button class="b s" onclick="sqMic()">🎤</button></div><div id="sr"></div></div>';
-  }
-  return '<div class="card" style="padding:8px"><div class="row" style="gap:6px"><input id="sq" placeholder="ابحث بالاسم أو الرقم، أو اسأل: تطعيم متأخر، كحة، فوق ٥ سنين" value="'+esc(SQ)+'" oninput="SQ=this.value;sqRun()" style="flex:1"><button class="b s" onclick="sqMic()">🎤</button></div><div id="sr"></div></div>';
+  var ph=isSecUI()?'ابحث باسم الطفل أو رقم التليفون':'ابحث بالاسم أو التليفون أو التشخيص أو الملاحظات';
+  return '<div class="card" style="padding:8px"><input id="sq" placeholder="'+ph+'" value="'+esc(SQ)+'" oninput="SQ=this.value;sqRun()" style="width:100%"><div id="sr"></div></div>';
 }
 
 /* ---------- ٢) ملخص قبل الكشف ---------- */
