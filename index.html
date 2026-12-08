@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1608,7 +1608,7 @@ function preVisitCard(id){
 
 /* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
 var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one',lastBlob:null,lastMode:'one'};
-var BUILD='sc-2026-12-09-0042';
+var BUILD='sc-2026-12-09-0045';
 var STT_MIMES=['audio/webm;codecs=opus','audio/webm','audio/mp4'];
 STT.mimeIdx=0;STT.mime='';
 function sttMime(){
@@ -1719,7 +1719,7 @@ function sttStart(mode){
       sttTraceSend();
     };
     STT.rec.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks.push(e.data)};
-    STT.rec.onstop=sttSend;
+    STT.rec.onstop=function(){sttSend()};
     STT.rec.start();
     sttTrace({k:'start',bytes:0,dur:0,err:'',mode:STT.mode,mime:STT.mime});
     STT.timer=setInterval(sttTick,500);
@@ -1753,7 +1753,7 @@ function sttRetry(){
   sttSend(STT.lastBlob);
 }
 function sttSend(blobIn){
-  var blob=blobIn||new Blob(STT.chunks,{type:'audio/webm'});
+  var blob=(blobIn&&typeof blobIn.size==='number')?blobIn:new Blob(STT.chunks,{type:'audio/webm'});
   STT.chunks=[];STT.rec=null;
   var reset=function(){
     [['stt_b','🎙️ ابدأ التسجيل لخانة واحدة','b s big'],['stt_all','🎙️ سجّل كل حاجة مرة واحدة','b big']].forEach(function(x){
