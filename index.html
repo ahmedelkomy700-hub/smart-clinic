@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1608,7 +1608,7 @@ function preVisitCard(id){
 
 /* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
 var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one',lastBlob:null,lastMode:'one'};
-var BUILD='sc-2026-12-09-0050';
+var BUILD='sc-2026-12-09-0055';
 var STT_MIMES=['audio/webm;codecs=opus','audio/webm','audio/mp4'];
 STT.mimeIdx=0;STT.mime='';
 function sttMime(){
@@ -1707,26 +1707,38 @@ function sttTick(){
 function sttToggle(){sttStart('one')}
 function sttAll(){sttStart('fields')}
 function sttStart(mode){
-  if(STT.rec){sttStop();return}
+  if(STT.rec||STT.rec2){sttStop();return}
   STT.mode=mode||'one';
   if(!navigator.mediaDevices||!window.MediaRecorder){alert('المتصفح ده مش بيدعم التسجيل. استخدم كروم.');return}
+  sttStatus('بيفتح المايك...');
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
-    STT.stream=st;STT.chunks=[];STT.t0=Date.now();
-    var mime=sttMime();STT.mime=mime;
-    try{STT.rec=mime?new MediaRecorder(st,{mimeType:mime}):new MediaRecorder(st)}catch(e){STT.rec=new MediaRecorder(st);STT.mime=''}
-    STT.rec.onerror=function(ev){
-      sttTrace({k:'rec_error',bytes:0,dur:Date.now()-STT.t0,err:String((ev&&ev.error&&ev.error.name)||'rec'),mode:STT.mode,mime:STT.mime});
-      sttTraceSend();
-    };
-    STT.rec.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks.push(e.data)};
-    STT.rec.onstop=function(){sttSend()};
-    STT.rec.start();
-    sttTrace({k:'start',bytes:0,dur:0,err:'',mode:STT.mode,mime:STT.mime});
-    sttTraceSend();
-    STT.timer=setInterval(sttTick,500);
-    var bb=(STT.mode==='fields')?$('stt_all'):$('stt_b');
-    if(bb){bb.textContent='⏹ إيقاف وإرسال';bb.className='b d big'}
-    sttStatus('جاري التسجيل... اتكلم عادي.');
+    STT.stream=st;STT.chunks=[];STT.chunks2=[];STT.t0=Date.now();STT.stopping=false;
+    // Android Chrome often hands over a stream that is not producing audio yet;
+    // starting the recorder immediately gives zero bytes. Wait a moment first.
+    setTimeout(function(){
+      try{
+        var tr=(st.getAudioTracks&&st.getAudioTracks())||[];
+        var mime=sttMime();STT.mime=mime;
+        try{STT.rec=mime?new MediaRecorder(st,{mimeType:mime}):new MediaRecorder(st)}catch(e){STT.rec=new MediaRecorder(st);STT.mime=''}
+        // second recorder on the same stream with no forced format, as a safety net
+        try{STT.rec2=new MediaRecorder(st)}catch(e){STT.rec2=null}
+        STT.rec.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks.push(e.data)};
+        if(STT.rec2)STT.rec2.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks2.push(e.data)};
+        STT.rec.start(1000);
+        if(STT.rec2)STT.rec2.start(1000);
+        sttTrace({k:'start',bytes:0,dur:0,err:'',mode:STT.mode,mime:STT.mime,
+          ready:STT.rec.state,muted:(tr[0]&&tr[0].muted)?1:0,tracks:tr.length,dual:STT.rec2?1:0});
+        sttTraceSend();
+        STT.timer=setInterval(sttTick,500);
+        var bb=(STT.mode==='fields')?$('stt_all'):$('stt_b');
+        if(bb){bb.textContent='⏹ إيقاف وإرسال';bb.className='b d big'}
+        sttStatus('جاري التسجيل... اتكلم عادي.');
+      }catch(e){
+        sttTrace({k:'start_error',bytes:0,dur:0,err:String((e&&e.name)||e).slice(0,40),mode:STT.mode,mime:STT.mime||''});
+        sttTraceSend();
+        alert('مش قادر أبدأ التسجيل على الموبايل ده. اقفل التطبيق وافتحه تاني وجرب، أو استخدم تسجيل جاهز من تحت.');
+      }
+    },450);
   }).catch(function(e){
     var m=(e&&e.name)||'';
     sttTrace({k:'mic',bytes:0,dur:0,err:m||'getUserMedia',mode:STT.mode,mime:STT.mime||''});
@@ -1737,15 +1749,22 @@ function sttStart(mode){
   });
 }
 function sttStop(){
-  if(!STT.rec)return;
-  sttTrace({k:'stop',bytes:0,dur:Date.now()-STT.t0,err:'',mode:STT.mode,mime:STT.mime||''});
-  sttTraceSend();
+  if(!STT.rec&&!STT.rec2)return;
+  if(STT.stopping)return;
+  STT.stopping=true;
+  var dur=Date.now()-STT.t0;
   clearInterval(STT.timer);STT.timer=null;
-  try{STT.rec.stop()}catch(e){}
+  try{if(STT.rec&&STT.rec.state!=='inactive')STT.rec.stop()}catch(e){}
+  try{if(STT.rec2&&STT.rec2.state!=='inactive')STT.rec2.stop()}catch(e){}
+  sttTrace({k:'stop',bytes:0,dur:dur,err:'',mode:STT.mode,mime:STT.mime||'',
+    chunks:STT.chunks.length,chunks2:STT.chunks2.length});
+  sttTraceSend();
   if(STT.stream){STT.stream.getTracks().forEach(function(t){t.stop()});STT.stream=null}
   var b=(STT.mode==='fields')?$('stt_all'):$('stt_b');
   if(b){b.textContent='⏳ جاري التحويل...';b.disabled=true}
   sttStatus('');
+  // give the encoders a moment to flush the last chunk
+  setTimeout(function(){STT.rec=null;STT.rec2=null;sttSend()},450);
 }
 function sttRetryShow(on){
   var b=$('stt_retry');if(b)b.style.display=on?'block':'none';
@@ -1756,7 +1775,8 @@ function sttRetry(){
   sttSend(STT.lastBlob);
 }
 function sttSend(blobIn){
-  var blob=(blobIn&&typeof blobIn.size==='number')?blobIn:new Blob(STT.chunks,{type:'audio/webm'});
+  var src=(blobIn&&typeof blobIn.size==='number')?null:((STT.chunks&&STT.chunks.length)?STT.chunks:STT.chunks2);
+  var blob=(blobIn&&typeof blobIn.size==='number')?blobIn:new Blob(src||[],{type:STT.mime||'audio/webm'});
   STT.chunks=[];STT.rec=null;
   var reset=function(){
     [['stt_b','🎙️ ابدأ التسجيل لخانة واحدة','b s big'],['stt_all','🎙️ سجّل كل حاجة مرة واحدة','b big']].forEach(function(x){
