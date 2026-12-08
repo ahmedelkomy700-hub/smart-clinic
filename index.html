@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1051,67 +1051,6 @@ function waPatient(pid){
   waOpen(pid,'أهلاً، بنطمن على '+p.name+' من Smart Clinic. لو في أي استفسار أو حابب تحجز موعد كلمنا.');
 }
 
-/* ---- ملاحظة صوتية: تحويل الكلام لنص (ar-EG)، ولو المتصفح مش بيدعم نسجل الصوت ---- */
-var VO={on:false,rec:null,base:'',final:'',chunks:[],mr:null,stream:null,playOnly:null};
-function voSupported(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)}
-function voStatus(t){var e=$('vo_st');if(e)e.textContent=t}
-function voStamp(){var d=new Date();return '🎤 '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
-function voSet(txt){var e=$('v_n');if(!e)return;e.value=(VO.base?VO.base+'\n\n':'')+voStamp()+'\n'+txt}
-function voToggle(){if(VO.on)voStop();else if(voSupported())voStart();else voStartAudio()}
-function voStop(){
-  VO.on=false;
-  try{if(VO.rec)VO.rec.stop()}catch(e){}
-  try{if(VO.mr&&VO.mr.state!=='inactive')VO.mr.stop()}catch(e){}
-  var b=$('vo_b');if(b)b.textContent='🎤 ابدأ التسجيل';
-}
-function voStart(){
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  var r=new SR();r.lang='ar-EG';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
-  VO.rec=r;VO.on=true;VO.final='';VO.err='';VO.base=($('v_n')||{}).value||'';
-  var b=$('vo_b');if(b)b.textContent='⏹ إيقاف التسجيل';
-  voStatus('بيسمع... اتكلم عادي');
-  r.onresult=function(e){
-    var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
-    VO.final=t;voSet(t);
-  };
-  r.onerror=function(e){
-    var m=(e&&e.error)||'';VO.err=m;
-    if(m==='not-allowed'||m==='service-not-allowed'){VO.on=false;voStatus('المايك مش مسموح. من كروم: الإعدادات ← إعدادات الموقع ← المايك ← سماح.');var b2=$('vo_b');if(b2)b2.textContent='🎤 ابدأ التسجيل'}
-    else if(m==='no-speech')voStatus('مسمعتش حاجة، جرب تاني');
-    else voStatus('مشكلة في التسجيل: '+m);
-  };
-  r.onend=function(){
-    if(VO.on){try{r.start();return}catch(e){}}
-    if(!VO.err)voStatus(VO.final?'الكلام اتحول لنص واتحفظ في الملاحظات ✓':'اتوقف التسجيل');
-    var b3=$('vo_b');if(b3)b3.textContent='🎤 ابدأ التسجيل';
-  };
-  try{r.start()}catch(e){VO.on=false;voStatus('مش قادر يبدأ: '+e.message)}
-}
-function voStartAudio(){
-  if(!navigator.mediaDevices||!window.MediaRecorder){voStatus('المتصفح ده مش بيدعم التسجيل الصوتي. اكتب الملاحظة بالكلام.');return}
-  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
-    VO.stream=st;VO.chunks=[];var mr=new MediaRecorder(st);VO.mr=mr;VO.on=true;
-    var b=$('vo_b');if(b)b.textContent='⏹ إيقاف التسجيل';
-    voStatus('المتصفح مش بيدعم تحويل الكلام لنص، فبنسجل الصوت نفسه');
-    mr.ondataavailable=function(e){if(e.data&&e.data.size)VO.chunks.push(e.data)};
-    mr.onstop=function(){
-      try{VO.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
-      var blob=new Blob(VO.chunks,{type:'audio/webm'});
-      var fr=new FileReader();
-      fr.onload=function(){
-        var u=fr.result;VO.playOnly=u;
-        if(u.length>400000){curAudio=null;voStatus('التسجيل طويل، تقدر تسمعه دلوقتي بس مش هيتحفظ مع الزيارة')}
-        else{curAudio=u;voStatus('التسجيل اتحفظ مع الزيارة ✓')}
-        voAudioBox();
-      };
-      fr.readAsDataURL(blob);
-    };
-    mr.start();
-  })['catch'](function(){voStatus('مش قادر أفتح المايك. اتأكد من إذن المايك للموقع.')});
-}
-function voAudioBox(){var e=$('vo_au');if(!e)return;var u=curAudio||VO.playOnly;e.innerHTML=u?'<audio controls src="'+u+'" style="width:100%;margin-bottom:8px"></audio>':''}
-
-
 /* ---- تقرير الشهر (للدكتور بس) ---- */
 var repMonth='';
 function report(){
@@ -1258,33 +1197,20 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<label>الأدوية المنتظمة (Regular medication)</label>'+chk('m',MEDS,v.meds)+'<input id="v_mo" placeholder="أخرى" value="'+esc(v.medsOther)+'">'+
    '<label>الأعراض (Symptoms)</label>'+chk('s',SYMS,v.syms)+'<input id="v_so" placeholder="أخرى" value="'+esc(v.symsOther)+'">'+
    '<label>شدة المرض (1 خفيف - 10 شديد)</label><select id="v_ill"><option value="">-</option>'+[1,2,3,4,5,6,7,8,9,10].map(function(n){return'<option'+(String(v.ill)===String(n)?' selected':'')+'>'+n+'</option>'}).join('')+'</select>'+
-   '<div class="muted" style="font-size:12px;margin:2px 0 4px">تقدر تتكلم بدل ما تكتب: دوس ميك الكيبورد واتكلم.</div>'+
-   '<div class="card" style="border:1px solid #cfd8dc">'+
-   '<div class="row" style="justify-content:space-between;align-items:center"><b>🎙️ اكتب بالكلام</b><span class="tag" id="stt_tg">الشكوى</span></div>'+
-   '<div class="muted" style="font-size:12px;margin:4px 0 6px">سجّل مرة واحدة والدكتور يقول كل حاجة، أو دوس على خانة الأول وبعدين سجّل. أقصى مدة دقيقتين. الصوت بيتبعت لخدمة تحويل الكلام لنص على الإنترنت، ومش بيتحفظ عندنا.</div>'+
-   '<button type="button" class="b big" id="stt_all" style="width:100%;margin-bottom:6px" onclick="sttAll()">🎙️ سجّل كل حاجة مرة واحدة</button>'+
-   '<button type="button" class="b s big" id="stt_b" style="width:100%" onclick="sttToggle()">🎙️ ابدأ التسجيل لخانة واحدة</button>'+
-   '<button type="button" class="b s" id="stt_retry" style="width:100%;margin-top:6px;display:none" onclick="sttRetry()">🔁 جرّب تاني على نفس التسجيل</button>'+
-   '<div style="margin-top:8px;border-top:1px dashed #cfd8dc;padding-top:6px">'+
-     '<div class="muted" style="font-size:12px">أو اختار تسجيل جاهز من موبايلك (من تطبيق المسجل)</div>'+
-     '<input type="file" id="stt_file" accept="audio/*" style="width:100%;font-size:12px" onchange="sttFile(this)">'+
-   '</div>'+
-   '<div id="stt_diag" class="muted" style="font-size:11px;margin-top:6px;direction:ltr;text-align:left;word-break:break-all">جارٍ التحقق…</div>'+
-   '<div class="row" style="justify-content:space-between;margin-top:4px"><span class="muted" id="stt_st" style="font-size:12px"></span><span class="muted" id="stt_tm" style="font-size:12px"></span></div>'+
-   '</div>'+
-   '<label>الشكوى</label><textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
+   (v.complaint?'<label>الشكوى (محفوظة — للقراءة فقط)</label><div class="muted" style="white-space:pre-wrap;border:1px solid #cfd8dc;border-radius:8px;padding:8px;margin-bottom:8px;font-size:14px">'+esc(v.complaint)+'</div>':'')+
    '<label>الفحص والنتائج الإيجابية (Positive finding)</label><textarea id="v_pos">'+esc(v.pos||v.exam)+'</textarea>'+
    '<label>التشخيص</label>'+'<input id="v_dx" value="'+esc(v.diagnosis)+'">'+
    '<label>العلاج / الروشتة (Treatment)</label>'+'<textarea id="v_rx" style="min-height:140px">'+esc(v.rx)+'</textarea>'+
    labsForm(v.labsArr)+'<label>تحاليل وأشعة (نص حر)</label><textarea id="v_labs">'+esc(v.labs)+'</textarea>'+
    '<label>صور (روشتة مكتوبة بخط اليد، تحاليل، أشعة...)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" style="flex:1" onclick="Android.camera()">📷 تصوير</button><button class="b s" style="flex:1" onclick="Android.gallery()">🖼 من المعرض</button></div><div id="phbox" style="margin-bottom:10px"></div>'+
-   '<label>ملاحظات وخطة (Notes, plan)</label><div class="row" style="gap:8px;margin-bottom:6px"><button class="b" id="vo_b" style="flex:1" onclick="voToggle()">🎤 ابدأ التسجيل</button><button class="b s" style="flex:1" onclick="$(\'v_n\').value=\'\';VO.playOnly=null;curAudio=null;voAudioBox();voStatus(\'\')">مسح</button></div><div id="vo_st" class="muted" style="margin-bottom:6px"></div><div id="vo_au"></div><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
+   '<label>ملاحظات وخطة (Notes, plan)</label><textarea id="v_n">'+esc(v.notes)+'</textarea>'+
    '<label>موعد المتابعة (اختياري)</label><input type="date" id="v_nx" value="'+esc(v.next)+'">'+
    '<button class="b big" onclick="saveVisit(\''+pid+'\',\''+(vid||'')+'\',\''+(aid||'')+'\')">حفظ</button></div>');
   phBox();
 }
 function saveVisit(pid,vid,aid){
-  var o={date:$('v_d').value||today(),weight:$('v_w').value,height:$('v_h').value,temp:$('v_t').value,fee:$('v_fee').value,complaint:$('v_c').value,pos:$('v_pos').value,labs:$('v_labs').value,labsArr:labsRead(),ill:$('v_ill').value,meds:picked('m',MEDS),medsOther:$('v_mo').value.trim(),syms:picked('s',SYMS),symsOther:$('v_so').value.trim(),diagnosis:$('v_dx').value.trim(),rx:$('v_rx').value,notes:$('v_n').value,next:$('v_nx').value,photos:curPh.slice(),hc:$('v_hc').value,paid:$('v_paid').value,audio:curAudio};
+  var keepC=vid?(((db.visits.find(function(x){return x.id===vid}))||{}).complaint||''):'';
+  var o={date:$('v_d').value||today(),weight:$('v_w').value,height:$('v_h').value,temp:$('v_t').value,fee:$('v_fee').value,complaint:keepC,pos:$('v_pos').value,labs:$('v_labs').value,labsArr:labsRead(),ill:$('v_ill').value,meds:picked('m',MEDS),medsOther:$('v_mo').value.trim(),syms:picked('s',SYMS),symsOther:$('v_so').value.trim(),diagnosis:$('v_dx').value.trim(),rx:$('v_rx').value,notes:$('v_n').value,next:$('v_nx').value,photos:curPh.slice(),hc:$('v_hc').value,paid:$('v_paid').value,audio:curAudio};
   var oldNext='';
   if(vid){var ex=db.visits.find(function(x){return x.id===vid});oldNext=ex.next;Object.assign(ex,o)}else{o.id=uid();o.pid=pid;db.visits.push(o);vid=o.id}
   if(aid){var a=db.appts.find(function(x){return x.id===aid});if(a)a.status='تم'}
@@ -1606,263 +1532,7 @@ function preVisitCard(id){
   return h+'</div>';
 }
 
-/* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
-var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one',lastBlob:null,lastMode:'one'};
-var BUILD='sc-2026-12-09-0115';
-var STT_MIMES=['audio/webm;codecs=opus','audio/webm','audio/mp4'];
-STT.mimeIdx=0;STT.mime='';
-function sttMime(){
-  try{
-    for(var i=0;i<STT_MIMES.length;i++){
-      var k=(STT.mimeIdx+i)%STT_MIMES.length;
-      if(!window.MediaRecorder||!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(STT_MIMES[k]))return STT_MIMES[k];
-    }
-  }catch(e){}
-  return '';
-}
-// small on-device trace: sizes and error kinds only, never the words
-function sttTrace(rec){
-  try{
-    rec.t=new Date().toISOString();rec.build=BUILD;
-    if(!rec.src)rec.src='rec';
-    var k='sc_stt_log_v1',a=[];
-    try{a=JSON.parse(localStorage.getItem(k)||'[]')||[]}catch(e){a=[]}
-    a.push(rec);if(a.length>20)a=a.slice(-20);
-    localStorage.setItem(k,JSON.stringify(a));
-  }catch(e){}
-}
-var STT_PERM='';
-function sttDiagUpdate(){
-  var el=$('stt_diag');if(!el)return;
-  var perm=STT_PERM||'unknown';
-  try{
-    if(navigator.permissions&&navigator.permissions.query){
-      navigator.permissions.query({name:'microphone'}).then(function(p){
-        STT_PERM=p.state;var e2=$('stt_diag');
-        if(e2)e2.textContent=sttDiagLine(p.state);
-      }).catch(function(){});
-    }
-  }catch(e){}
-  el.textContent=sttDiagLine(perm);
-}
-function sttDiagLine(perm){
-  var a=[];try{a=JSON.parse(localStorage.getItem('sc_stt_log_v1')||'[]')||[]}catch(e){a=[]}
-  var last=a[a.length-1]||null;
-  var line='build '+BUILD+' · mic '+perm;
-  if(last){
-    line+=' · last '+String(last.k||'?');
-    if(last.bytes!==undefined)line+=' '+last.bytes+'B';
-    if(last.dur)line+=' '+Math.round(last.dur/1000)+'s';
-    if(last.err)line+=' '+String(last.err).slice(0,24);
-    if(last.t)line+=' @'+String(last.t).slice(11,19)+'Z';
-  }else{
-    line+=' · no attempt yet';
-  }
-  return line;
-}
-function sttFile(inp){
-  var f=inp&&inp.files&&inp.files[0];
-  if(!f)return;
-  if(f.size>25*1024*1024){alert('الملف كبير أوي. اختار تسجيل أقصر من دقيقتين.');return}
-  STT.mode='fields';STT.t0=0;STT.mime=f.type||'';
-  sttTrace({k:'file',bytes:f.size,dur:0,err:'',mode:'fields',mime:STT.mime});
-  sttSend(f);
-  try{inp.value=''}catch(e){}
-}
-function sttTraceSend(){
-  try{
-    var a=[];
-    try{a=JSON.parse(localStorage.getItem('sc_stt_log_v1')||'[]')||[]}catch(e){a=[]}
-    if(!a.length)return;
-    var cfg=window.CLINIC_CLOUD||{};
-    (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
-      if(!tk)return;
-      fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:JSON.stringify({mode:'diag',trace:a.slice(-8)})}).catch(function(){});
-    });
-  }catch(e){}
-}
-var STT_NAMES={'v_c':'الشكوى','v_dx':'التشخيص','v_rx':'العلاج / الروشتة','v_n':'ملاحظات وخطة'};
-document.addEventListener('focusin',function(e){
-  var id=e.target&&e.target.id;
-  if(id&&STT_NAMES[id]){STT.target=id;var el=$('stt_tg');if(el)el.textContent=STT_NAMES[id];}
-});
-function sttStatus(t){var el=$('stt_st');if(el)el.textContent=t||'';sttDiagUpdate()}
-setInterval(function(){if(document.getElementById('stt_diag'))sttDiagUpdate()},700);
-function fillFields(f){
-  if(!f)return 0;
-  var map={v_c:'complaint',v_dx:'diagnosis',v_rx:'prescription',v_n:'notes'},n=0;
-  Object.keys(map).forEach(function(id){
-    var v=String(f[map[id]]||'').trim();if(!v)return;
-    var el=$(id);if(!el)return;
-    el.value=el.value.trim()?el.value.replace(/\s+$/,'')+'\n'+v:v;
-    n++;
-  });
-  return n;
-}
-function sttFmt(ms){var s=Math.floor(ms/1000);return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+(s%60)).slice(-2)}
-function sttTick(){
-  var el=$('stt_tm');if(el)el.textContent=sttFmt(Date.now()-STT.t0);
-  if(Date.now()-STT.t0>STT.MAX)sttStop();
-}
-function sttToggle(){sttStart('one')}
-function sttAll(){sttStart('fields')}
-function sttStart(mode){
-  if(STT.rec||STT.rec2){sttStop();return}
-  STT.mode=mode||'one';
-  if(!navigator.mediaDevices||!window.MediaRecorder){alert('المتصفح ده مش بيدعم التسجيل. استخدم كروم.');return}
-  sttStatus('بيفتح المايك...');
-  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
-    STT.stream=st;STT.chunks=[];STT.chunks2=[];STT.t0=Date.now();STT.stopping=false;
-    // Android Chrome often hands over a stream that is not producing audio yet;
-    // starting the recorder immediately gives zero bytes. Wait a moment first.
-    setTimeout(function(){
-      try{
-        var tr=(st.getAudioTracks&&st.getAudioTracks())||[];
-        var mime=sttMime();STT.mime=mime;
-        try{STT.rec=mime?new MediaRecorder(st,{mimeType:mime}):new MediaRecorder(st)}catch(e){STT.rec=new MediaRecorder(st);STT.mime=''}
-        // second recorder on the same stream with no forced format, as a safety net
-        try{STT.rec2=new MediaRecorder(st)}catch(e){STT.rec2=null}
-        STT.rec.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks.push(e.data)};
-        if(STT.rec2)STT.rec2.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks2.push(e.data)};
-        STT.rec.start(1000);
-        if(STT.rec2)STT.rec2.start(1000);
-        sttTrace({k:'start',bytes:0,dur:0,err:'',mode:STT.mode,mime:STT.mime,
-          ready:STT.rec.state,muted:(tr[0]&&tr[0].muted)?1:0,tracks:tr.length,dual:STT.rec2?1:0});
-        sttTraceSend();
-        STT.timer=setInterval(sttTick,500);
-        var bb=(STT.mode==='fields')?$('stt_all'):$('stt_b');
-        if(bb){bb.textContent='⏹ إيقاف وإرسال';bb.className='b d big'}
-        sttStatus('جاري التسجيل... اتكلم عادي.');
-      }catch(e){
-        sttTrace({k:'start_error',bytes:0,dur:0,err:String((e&&e.name)||e).slice(0,40),mode:STT.mode,mime:STT.mime||''});
-        sttTraceSend();
-        alert('مش قادر أبدأ التسجيل على الموبايل ده. اقفل التطبيق وافتحه تاني وجرب، أو استخدم تسجيل جاهز من تحت.');
-      }
-    },450);
-  }).catch(function(e){
-    var m=(e&&e.name)||'';
-    sttTrace({k:'mic',bytes:0,dur:0,err:m||'getUserMedia',mode:STT.mode,mime:STT.mime||''});
-    sttTraceSend();
-    if(m==='NotAllowedError'||m==='SecurityError')alert('المايك مش مسموح. من كروم: الإعدادات ← إعدادات الموقع ← الميكروفون ← سماح، وبعدين جرب تاني.');
-    else if(m==='NotFoundError')alert('مفيش مايك موجود على الجهاز.');
-    else alert('مش قادر أفتح المايك. اتأكد إن المايك شغال وجرب تاني.');
-  });
-}
-function sttStop(){
-  if(!STT.rec&&!STT.rec2)return;
-  if(STT.stopping)return;
-  STT.stopping=true;
-  var dur=Date.now()-STT.t0;
-  clearInterval(STT.timer);STT.timer=null;
-  try{if(STT.rec&&STT.rec.state!=='inactive')STT.rec.stop()}catch(e){}
-  try{if(STT.rec2&&STT.rec2.state!=='inactive')STT.rec2.stop()}catch(e){}
-  sttTrace({k:'stop',bytes:0,dur:dur,err:'',mode:STT.mode,mime:STT.mime||'',
-    chunks:STT.chunks.length,chunks2:STT.chunks2.length});
-  sttTraceSend();
-  if(STT.stream){STT.stream.getTracks().forEach(function(t){t.stop()});STT.stream=null}
-  var b=(STT.mode==='fields')?$('stt_all'):$('stt_b');
-  if(b){b.textContent='⏳ جاري التحويل...';b.disabled=true}
-  sttStatus('');
-  // give the encoders a moment to flush the last chunk
-  setTimeout(function(){STT.rec=null;STT.rec2=null;sttSend()},450);
-}
-function sttRetryShow(on){
-  var b=$('stt_retry');if(b)b.style.display=on?'block':'none';
-}
-function sttRetry(){
-  if(!STT.lastBlob){alert('مفيش تسجيل محفوظ. سجّل تاني.');return}
-  STT.mode=STT.lastMode||'one';
-  sttSend(STT.lastBlob);
-}
-function sttSend(blobIn){
-  var src=(blobIn&&typeof blobIn.size==='number')?null:((STT.chunks&&STT.chunks.length)?STT.chunks:STT.chunks2);
-  var blob=(blobIn&&typeof blobIn.size==='number')?blobIn:new Blob(src||[],{type:STT.mime||'audio/webm'});
-  STT.chunks=[];STT.rec=null;
-  var reset=function(){
-    [['stt_b','🎙️ ابدأ التسجيل لخانة واحدة','b s big'],['stt_all','🎙️ سجّل كل حاجة مرة واحدة','b big']].forEach(function(x){
-      var b=$(x[0]);if(b){b.textContent=x[1];b.className=x[2];b.disabled=false}
-    });
-    var tm=$('stt_tm');if(tm)tm.textContent='';
-  };
-  // every failure keeps the recording so he can retry without talking again
-  var fail=function(msg,kind,status){
-    sttTrace({k:kind||'fail',src:blobIn?'file':'rec',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:String(status||''),mode:mode,mime:STT.mime||''});
-    sttTraceSend();
-    alert(msg);sttRetryShow(true);sttStatus('');reset();
-  };
-  if(!blob.size){
-    var dur0=STT.t0?Date.now()-STT.t0:0;
-    sttTrace({k:'zero',src:blobIn?'file':'rec',bytes:0,dur:dur0,err:'empty_blob',mode:STT.mode,mime:STT.mime||''});
-    STT.mimeIdx=(STT.mimeIdx+1)%STT_MIMES.length;
-    sttTraceSend();
-    alert('التسجيل طلع فاضي — مفيش صوت اتسجل خالص. اتأكد إن المايك مسموح للتطبيق وإن مفيش تطبيق تاني شغال عليه، وبعدين سجّل تاني (التطبيق هيستخدم طريقة تسجيل تانية أوتوماتيك).');
-    reset();return;
-  }
-  if(blob.size>25*1024*1024){fail('التسجيل كبير أوي. سجّل مدة أقصر (أقل من دقيقتين).');return}
-  STT.lastBlob=blob;STT.lastMode=STT.mode||'one';
-  var mode=STT.lastMode;
-  var cfg=window.CLINIC_CLOUD||{};
-  sttStatus('بيفرغ الكلام...');
-  var fd=new FormData();fd.append('audio',blob,'clip.webm');
-  if(mode==='fields')fd.append('mode','fields');
-  var done=function(){STT.lastBlob=null;sttRetryShow(false);sttDiagUpdate()};
-  (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
-    if(!tk){fail('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.','notoken');return null}
-    return fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:fd});
-  })
-  .then(function(r){
-    if(!r)return null;
-    if(r.status===401){fail('لازم تسجل دخول بحساب الدكتور عشان تستخدم الكتابة بالكلام.','http',401);return null}
-    if(r.status===429){fail('الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). التسجيل محفوظ — استنى دقيقة ودوس «جرّب تاني».','http',429);return null}
-    if(r.status===413){fail('التسجيل كبير أوي. سجّل مدة أقصر.','http',413);return null}
-    if(!r.ok){fail('مش قادر أحوّل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».','http',r.status);return null}
-    return r.json();
-  })
-  .then(function(j){
-    if(!j)return;
-    var txt=(j.text||'').trim();
-    if(!txt){fail('مسجلش كلام واضح. جرّب تاني واتكلم أقرب للمايك.','empty_text');return}
-    if(mode==='fields'){
-      var n=fillFields(j.fields);
-      if(n>0){
-        sttTrace({k:'ok',src:blobIn?'file':'rec',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,fields:n,mime:STT.mime||''});
-        sttTraceSend();
-        done();
-        sttStatus('تم ✓ اتعبت '+n+' خانة. راجعها قبل الحفظ.');
-        setTimeout(function(){sttStatus('')},9000);
-        reset();return;
-      }
-      // the split came back empty: his words must not disappear
-      var useComplaint=!!($('v_c') && !$('v_c').value.trim());
-      var target=useComplaint?'v_c':'v_n';
-      var el=$(target);
-      if(el)el.value=(el.value.trim()?el.value.replace(/\s+$/,'')+'\n':'')+txt;
-      done();
-      var where=useComplaint?'الشكوى':'ملاحظات وخطة';
-      sttStatus('اتكتب النص كامل في '+where+'.');
-      setTimeout(function(){sttStatus('')},12000);
-      alert('مقدرتش أوزع الكلام على الخانات لوحده، فكتبت التسجيل كامل في خانة '+where+'. راجعه ووزّعه بنفسك.');
-      reset();return;
-    }
-    var f=$(STT.target);
-    if(f)f.value=(f.value?f.value.replace(/\s+$/,'')+' ':'')+txt;
-    var pts=j.points||[];
-    if(pts.length){
-      var nn=$('v_n');
-      if(nn){
-        var block='ملخص بالكلام (تلقائي):\n'+pts.map(function(p){return '• '+p}).join('\n');
-        nn.value=(nn.value?nn.value.replace(/\s+$/,'')+'\n\n':'')+block;
-      }
-    }
-    sttTrace({k:'ok',src:blobIn?'file':'rec',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,mime:STT.mime||''});
-    sttTraceSend();
-    done();
-    sttStatus(pts.length?'تم ✓ راجع النص قبل الحفظ.':'النص اتكتب في الخانة. الملخص مش جاهز دلوقتي — اكتب النقاط بنفسك لو محتاج.');
-    setTimeout(function(){sttStatus('')},8000);
-    reset();
-  })
-  .catch(function(){fail('مش قادر أرسل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».','network')});
-}
+var BUILD='sc-2026-12-09-0145';
 
 /* ---------- ٤) التحاليل ---------- */
 var LABS=[
