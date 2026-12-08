@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1264,6 +1264,7 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<div class="muted" style="font-size:12px;margin:4px 0 6px">سجّل مرة واحدة والدكتور يقول كل حاجة، أو دوس على خانة الأول وبعدين سجّل. أقصى مدة دقيقتين. الصوت بيتبعت لخدمة تحويل الكلام لنص على الإنترنت، ومش بيتحفظ عندنا.</div>'+
    '<button type="button" class="b big" id="stt_all" style="width:100%;margin-bottom:6px" onclick="sttAll()">🎙️ سجّل كل حاجة مرة واحدة</button>'+
    '<button type="button" class="b s big" id="stt_b" style="width:100%" onclick="sttToggle()">🎙️ ابدأ التسجيل لخانة واحدة</button>'+
+   '<button type="button" class="b s" id="stt_retry" style="width:100%;margin-top:6px;display:none" onclick="sttRetry()">🔁 جرّب تاني على نفس التسجيل</button>'+
    '<div class="row" style="justify-content:space-between;margin-top:4px"><span class="muted" id="stt_st" style="font-size:12px"></span><span class="muted" id="stt_tm" style="font-size:12px"></span></div>'+
    '</div>'+
    '<label>الشكوى</label><textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
@@ -1601,7 +1602,7 @@ function preVisitCard(id){
 }
 
 /* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
-var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one'};
+var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one',lastBlob:null,lastMode:'one'};
 var STT_NAMES={'v_c':'الشكوى','v_dx':'التشخيص','v_rx':'العلاج / الروشتة','v_n':'ملاحظات وخطة'};
 document.addEventListener('focusin',function(e){
   var id=e.target&&e.target.id;
@@ -1656,8 +1657,16 @@ function sttStop(){
   if(b){b.textContent='⏳ جاري التحويل...';b.disabled=true}
   sttStatus('');
 }
-function sttSend(){
-  var blob=new Blob(STT.chunks,{type:'audio/webm'});
+function sttRetryShow(on){
+  var b=$('stt_retry');if(b)b.style.display=on?'block':'none';
+}
+function sttRetry(){
+  if(!STT.lastBlob){alert('مفيش تسجيل محفوظ. سجّل تاني.');return}
+  STT.mode=STT.lastMode||'one';
+  sttSend(STT.lastBlob);
+}
+function sttSend(blobIn){
+  var blob=blobIn||new Blob(STT.chunks,{type:'audio/webm'});
   STT.chunks=[];STT.rec=null;
   var reset=function(){
     [['stt_b','🎙️ ابدأ التسجيل لخانة واحدة','b s big'],['stt_all','🎙️ سجّل كل حاجة مرة واحدة','b big']].forEach(function(x){
@@ -1665,49 +1674,69 @@ function sttSend(){
     });
     var tm=$('stt_tm');if(tm)tm.textContent='';
   };
+  // every failure keeps the recording so he can retry without talking again
+  var fail=function(msg){alert(msg);sttRetryShow(true);sttStatus('');reset()};
   if(!blob.size){reset();return}
-  if(blob.size>25*1024*1024){alert('التسجيل كبير أوي. سجّل مدة أقصر (أقل من دقيقتين).');reset();return}
+  if(blob.size>25*1024*1024){fail('التسجيل كبير أوي. سجّل مدة أقصر (أقل من دقيقتين).');return}
+  STT.lastBlob=blob;STT.lastMode=STT.mode||'one';
+  var mode=STT.lastMode;
   var cfg=window.CLINIC_CLOUD||{};
   sttStatus('بيفرغ الكلام...');
   var fd=new FormData();fd.append('audio',blob,'clip.webm');fd.append('language','ar');
-  var mode=STT.mode||'one';if(mode==='fields')fd.append('mode','fields');
+  if(mode==='fields')fd.append('mode','fields');
+  var done=function(){STT.lastBlob=null;sttRetryShow(false)};
   (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
-    if(!tk){alert('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.');reset();return null}
+    if(!tk){fail('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.');return null}
     return fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:fd});
   })
   .then(function(r){
     if(!r)return null;
-    if(r.status===401){alert('لازم تسجل دخول بحساب الدكتور عشان تستخدم الكتابة بالكلام.');reset();return null}
-    if(r.status===429){alert('الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). استنى دقيقة وجرب تاني.');reset();return null}
-    if(r.status===413){alert('التسجيل كبير أوي. سجّل مدة أقصر.');reset();return null}
-    if(!r.ok){alert('مش قادر أحوّل التسجيل. اتأكد من النت وجرب تاني.');reset();return null}
+    if(r.status===401){fail('لازم تسجل دخول بحساب الدكتور عشان تستخدم الكتابة بالكلام.');return null}
+    if(r.status===429){fail('الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). التسجيل محفوظ — استنى دقيقة ودوس «جرّب تاني».');return null}
+    if(r.status===413){fail('التسجيل كبير أوي. سجّل مدة أقصر.');return null}
+    if(!r.ok){fail('مش قادر أحوّل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».');return null}
     return r.json();
   })
   .then(function(j){
     if(!j)return;
     var txt=(j.text||'').trim();
-    if(!txt){alert('مسجلش كلام واضح. جرب تاني واتكلم أقرب للمايك.');reset();return}
+    if(!txt){fail('مسجلش كلام واضح. جرّب تاني واتكلم أقرب للمايك.');return}
     if(mode==='fields'){
       var n=fillFields(j.fields);
-      sttStatus(n?'تم ✓ اتعبت '+n+' خانة. راجعها قبل الحفظ.':'الكلام اتكتب تحت، بس مقدرتش أوزعه على الخانات.');
-      setTimeout(function(){sttStatus('')},9000);
+      if(n>0){
+        done();
+        sttStatus('تم ✓ اتعبت '+n+' خانة. راجعها قبل الحفظ.');
+        setTimeout(function(){sttStatus('')},9000);
+        reset();return;
+      }
+      // the split came back empty: his words must not disappear
+      var useComplaint=!!($('v_c') && !$('v_c').value.trim());
+      var target=useComplaint?'v_c':'v_n';
+      var el=$(target);
+      if(el)el.value=(el.value.trim()?el.value.replace(/\s+$/,'')+'\n':'')+txt;
+      done();
+      var where=useComplaint?'الشكوى':'ملاحظات وخطة';
+      sttStatus('اتكتب النص كامل في '+where+'.');
+      setTimeout(function(){sttStatus('')},12000);
+      alert('مقدرتش أوزع الكلام على الخانات لوحده، فكتبت التسجيل كامل في خانة '+where+'. راجعه ووزّعه بنفسك.');
       reset();return;
     }
     var f=$(STT.target);
     if(f)f.value=(f.value?f.value.replace(/\s+$/,'')+' ':'')+txt;
     var pts=j.points||[];
     if(pts.length){
-      var n=$('v_n');
-      if(n){
+      var nn=$('v_n');
+      if(nn){
         var block='ملخص بالكلام (تلقائي):\n'+pts.map(function(p){return '• '+p}).join('\n');
-        n.value=(n.value?n.value.replace(/\s+$/,'')+'\n\n':'')+block;
+        nn.value=(nn.value?nn.value.replace(/\s+$/,'')+'\n\n':'')+block;
       }
     }
+    done();
     sttStatus(pts.length?'تم ✓ راجع النص قبل الحفظ.':'النص اتكتب في الخانة. الملخص مش جاهز دلوقتي — اكتب النقاط بنفسك لو محتاج.');
     setTimeout(function(){sttStatus('')},8000);
     reset();
   })
-  .catch(function(){alert('مش قادر أرسل التسجيل. اتأكد من النت وجرب تاني.');reset()});
+  .catch(function(){fail('مش قادر أرسل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».')});
 }
 
 /* ---------- ٤) التحاليل ---------- */
