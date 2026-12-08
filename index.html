@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1603,6 +1603,40 @@ function preVisitCard(id){
 
 /* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
 var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one',lastBlob:null,lastMode:'one'};
+var BUILD='sc-2026-12-08-2350';
+var STT_MIMES=['audio/webm;codecs=opus','audio/webm','audio/mp4'];
+STT.mimeIdx=0;STT.mime='';
+function sttMime(){
+  try{
+    for(var i=0;i<STT_MIMES.length;i++){
+      var k=(STT.mimeIdx+i)%STT_MIMES.length;
+      if(!window.MediaRecorder||!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(STT_MIMES[k]))return STT_MIMES[k];
+    }
+  }catch(e){}
+  return '';
+}
+// small on-device trace: sizes and error kinds only, never the words
+function sttTrace(rec){
+  try{
+    rec.t=new Date().toISOString();rec.build=BUILD;
+    var k='sc_stt_log_v1',a=[];
+    try{a=JSON.parse(localStorage.getItem(k)||'[]')||[]}catch(e){a=[]}
+    a.push(rec);if(a.length>20)a=a.slice(-20);
+    localStorage.setItem(k,JSON.stringify(a));
+  }catch(e){}
+}
+function sttTraceSend(){
+  try{
+    var a=[];
+    try{a=JSON.parse(localStorage.getItem('sc_stt_log_v1')||'[]')||[]}catch(e){a=[]}
+    if(!a.length)return;
+    var cfg=window.CLINIC_CLOUD||{};
+    (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
+      if(!tk)return;
+      fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:JSON.stringify({mode:'diag',trace:a.slice(-8)})}).catch(function(){});
+    });
+  }catch(e){}
+}
 var STT_NAMES={'v_c':'الشكوى','v_dx':'التشخيص','v_rx':'العلاج / الروشتة','v_n':'ملاحظات وخطة'};
 document.addEventListener('focusin',function(e){
   var id=e.target&&e.target.id;
@@ -1633,16 +1667,24 @@ function sttStart(mode){
   if(!navigator.mediaDevices||!window.MediaRecorder){alert('المتصفح ده مش بيدعم التسجيل. استخدم كروم.');return}
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
     STT.stream=st;STT.chunks=[];STT.t0=Date.now();
-    try{STT.rec=new MediaRecorder(st,{mimeType:'audio/webm;codecs=opus'})}catch(e){STT.rec=new MediaRecorder(st)}
+    var mime=sttMime();STT.mime=mime;
+    try{STT.rec=mime?new MediaRecorder(st,{mimeType:mime}):new MediaRecorder(st)}catch(e){STT.rec=new MediaRecorder(st);STT.mime=''}
+    STT.rec.onerror=function(ev){
+      sttTrace({k:'rec_error',bytes:0,dur:Date.now()-STT.t0,err:String((ev&&ev.error&&ev.error.name)||'rec'),mode:STT.mode,mime:STT.mime});
+      sttTraceSend();
+    };
     STT.rec.ondataavailable=function(e){if(e.data&&e.data.size)STT.chunks.push(e.data)};
     STT.rec.onstop=sttSend;
     STT.rec.start();
+    sttTrace({k:'start',bytes:0,dur:0,err:'',mode:STT.mode,mime:STT.mime});
     STT.timer=setInterval(sttTick,500);
     var bb=(STT.mode==='fields')?$('stt_all'):$('stt_b');
     if(bb){bb.textContent='⏹ إيقاف وإرسال';bb.className='b d big'}
     sttStatus('جاري التسجيل... اتكلم عادي.');
   }).catch(function(e){
     var m=(e&&e.name)||'';
+    sttTrace({k:'mic',bytes:0,dur:0,err:m||'getUserMedia',mode:STT.mode,mime:STT.mime||''});
+    sttTraceSend();
     if(m==='NotAllowedError'||m==='SecurityError')alert('المايك مش مسموح. من كروم: الإعدادات ← إعدادات الموقع ← الميكروفون ← سماح، وبعدين جرب تاني.');
     else if(m==='NotFoundError')alert('مفيش مايك موجود على الجهاز.');
     else alert('مش قادر أفتح المايك. اتأكد إن المايك شغال وجرب تاني.');
@@ -1675,8 +1717,19 @@ function sttSend(blobIn){
     var tm=$('stt_tm');if(tm)tm.textContent='';
   };
   // every failure keeps the recording so he can retry without talking again
-  var fail=function(msg){alert(msg);sttRetryShow(true);sttStatus('');reset()};
-  if(!blob.size){reset();return}
+  var fail=function(msg,kind,status){
+    sttTrace({k:kind||'fail',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:String(status||''),mode:mode,mime:STT.mime||''});
+    sttTraceSend();
+    alert(msg);sttRetryShow(true);sttStatus('');reset();
+  };
+  if(!blob.size){
+    var dur0=STT.t0?Date.now()-STT.t0:0;
+    sttTrace({k:'zero',bytes:0,dur:dur0,err:'empty_blob',mode:STT.mode,mime:STT.mime||''});
+    STT.mimeIdx=(STT.mimeIdx+1)%STT_MIMES.length;
+    sttTraceSend();
+    alert('التسجيل طلع فاضي — مفيش صوت اتسجل خالص. اتأكد إن المايك مسموح للتطبيق وإن مفيش تطبيق تاني شغال عليه، وبعدين سجّل تاني (التطبيق هيستخدم طريقة تسجيل تانية أوتوماتيك).');
+    reset();return;
+  }
   if(blob.size>25*1024*1024){fail('التسجيل كبير أوي. سجّل مدة أقصر (أقل من دقيقتين).');return}
   STT.lastBlob=blob;STT.lastMode=STT.mode||'one';
   var mode=STT.lastMode;
@@ -1686,24 +1739,26 @@ function sttSend(blobIn){
   if(mode==='fields')fd.append('mode','fields');
   var done=function(){STT.lastBlob=null;sttRetryShow(false)};
   (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
-    if(!tk){fail('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.');return null}
+    if(!tk){fail('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.','notoken');return null}
     return fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:fd});
   })
   .then(function(r){
     if(!r)return null;
-    if(r.status===401){fail('لازم تسجل دخول بحساب الدكتور عشان تستخدم الكتابة بالكلام.');return null}
-    if(r.status===429){fail('الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). التسجيل محفوظ — استنى دقيقة ودوس «جرّب تاني».');return null}
-    if(r.status===413){fail('التسجيل كبير أوي. سجّل مدة أقصر.');return null}
-    if(!r.ok){fail('مش قادر أحوّل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».');return null}
+    if(r.status===401){fail('لازم تسجل دخول بحساب الدكتور عشان تستخدم الكتابة بالكلام.','http',401);return null}
+    if(r.status===429){fail('الخدمة مشغولة دلوقتي (وصلنا لحد الاستخدام المجاني). التسجيل محفوظ — استنى دقيقة ودوس «جرّب تاني».','http',429);return null}
+    if(r.status===413){fail('التسجيل كبير أوي. سجّل مدة أقصر.','http',413);return null}
+    if(!r.ok){fail('مش قادر أحوّل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».','http',r.status);return null}
     return r.json();
   })
   .then(function(j){
     if(!j)return;
     var txt=(j.text||'').trim();
-    if(!txt){fail('مسجلش كلام واضح. جرّب تاني واتكلم أقرب للمايك.');return}
+    if(!txt){fail('مسجلش كلام واضح. جرّب تاني واتكلم أقرب للمايك.','empty_text');return}
     if(mode==='fields'){
       var n=fillFields(j.fields);
       if(n>0){
+        sttTrace({k:'ok',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,fields:n,mime:STT.mime||''});
+        sttTraceSend();
         done();
         sttStatus('تم ✓ اتعبت '+n+' خانة. راجعها قبل الحفظ.');
         setTimeout(function(){sttStatus('')},9000);
@@ -1731,12 +1786,14 @@ function sttSend(blobIn){
         nn.value=(nn.value?nn.value.replace(/\s+$/,'')+'\n\n':'')+block;
       }
     }
+    sttTrace({k:'ok',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,mime:STT.mime||''});
+    sttTraceSend();
     done();
     sttStatus(pts.length?'تم ✓ راجع النص قبل الحفظ.':'النص اتكتب في الخانة. الملخص مش جاهز دلوقتي — اكتب النقاط بنفسك لو محتاج.');
     setTimeout(function(){sttStatus('')},8000);
     reset();
   })
-  .catch(function(){fail('مش قادر أرسل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».')});
+  .catch(function(){fail('مش قادر أرسل التسجيل. اتأكد من النت. التسجيل محفوظ — دوس «جرّب تاني».','network')});
 }
 
 /* ---------- ٤) التحاليل ---------- */
