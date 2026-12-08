@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1608,7 +1608,7 @@ function preVisitCard(id){
 
 /* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
 var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one',lastBlob:null,lastMode:'one'};
-var BUILD='sc-2026-12-09-0045';
+var BUILD='sc-2026-12-09-0050';
 var STT_MIMES=['audio/webm;codecs=opus','audio/webm','audio/mp4'];
 STT.mimeIdx=0;STT.mime='';
 function sttMime(){
@@ -1722,6 +1722,7 @@ function sttStart(mode){
     STT.rec.onstop=function(){sttSend()};
     STT.rec.start();
     sttTrace({k:'start',bytes:0,dur:0,err:'',mode:STT.mode,mime:STT.mime});
+    sttTraceSend();
     STT.timer=setInterval(sttTick,500);
     var bb=(STT.mode==='fields')?$('stt_all'):$('stt_b');
     if(bb){bb.textContent='⏹ إيقاف وإرسال';bb.className='b d big'}
@@ -1737,6 +1738,8 @@ function sttStart(mode){
 }
 function sttStop(){
   if(!STT.rec)return;
+  sttTrace({k:'stop',bytes:0,dur:Date.now()-STT.t0,err:'',mode:STT.mode,mime:STT.mime||''});
+  sttTraceSend();
   clearInterval(STT.timer);STT.timer=null;
   try{STT.rec.stop()}catch(e){}
   if(STT.stream){STT.stream.getTracks().forEach(function(t){t.stop()});STT.stream=null}
