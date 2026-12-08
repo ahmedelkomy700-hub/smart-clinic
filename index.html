@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1265,6 +1265,11 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<button type="button" class="b big" id="stt_all" style="width:100%;margin-bottom:6px" onclick="sttAll()">🎙️ سجّل كل حاجة مرة واحدة</button>'+
    '<button type="button" class="b s big" id="stt_b" style="width:100%" onclick="sttToggle()">🎙️ ابدأ التسجيل لخانة واحدة</button>'+
    '<button type="button" class="b s" id="stt_retry" style="width:100%;margin-top:6px;display:none" onclick="sttRetry()">🔁 جرّب تاني على نفس التسجيل</button>'+
+   '<div style="margin-top:8px;border-top:1px dashed #cfd8dc;padding-top:6px">'+
+     '<div class="muted" style="font-size:12px">أو اختار تسجيل جاهز من موبايلك (من تطبيق المسجل)</div>'+
+     '<input type="file" id="stt_file" accept="audio/*" style="width:100%;font-size:12px" onchange="sttFile(this)">'+
+   '</div>'+
+   '<div id="stt_diag" class="muted" style="font-size:11px;margin-top:6px;direction:ltr;text-align:left;word-break:break-all">جارٍ التحقق…</div>'+
    '<div class="row" style="justify-content:space-between;margin-top:4px"><span class="muted" id="stt_st" style="font-size:12px"></span><span class="muted" id="stt_tm" style="font-size:12px"></span></div>'+
    '</div>'+
    '<label>الشكوى</label><textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
@@ -1603,7 +1608,7 @@ function preVisitCard(id){
 
 /* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
 var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one',lastBlob:null,lastMode:'one'};
-var BUILD='sc-2026-12-08-2350';
+var BUILD='sc-2026-12-09-0042';
 var STT_MIMES=['audio/webm;codecs=opus','audio/webm','audio/mp4'];
 STT.mimeIdx=0;STT.mime='';
 function sttMime(){
@@ -1619,11 +1624,50 @@ function sttMime(){
 function sttTrace(rec){
   try{
     rec.t=new Date().toISOString();rec.build=BUILD;
+    if(!rec.src)rec.src='rec';
     var k='sc_stt_log_v1',a=[];
     try{a=JSON.parse(localStorage.getItem(k)||'[]')||[]}catch(e){a=[]}
     a.push(rec);if(a.length>20)a=a.slice(-20);
     localStorage.setItem(k,JSON.stringify(a));
   }catch(e){}
+}
+var STT_PERM='';
+function sttDiagUpdate(){
+  var el=$('stt_diag');if(!el)return;
+  var perm=STT_PERM||'unknown';
+  try{
+    if(navigator.permissions&&navigator.permissions.query){
+      navigator.permissions.query({name:'microphone'}).then(function(p){
+        STT_PERM=p.state;var e2=$('stt_diag');
+        if(e2)e2.textContent=sttDiagLine(p.state);
+      }).catch(function(){});
+    }
+  }catch(e){}
+  el.textContent=sttDiagLine(perm);
+}
+function sttDiagLine(perm){
+  var a=[];try{a=JSON.parse(localStorage.getItem('sc_stt_log_v1')||'[]')||[]}catch(e){a=[]}
+  var last=a[a.length-1]||null;
+  var line='build '+BUILD+' · mic '+perm;
+  if(last){
+    line+=' · last '+String(last.k||'?');
+    if(last.bytes!==undefined)line+=' '+last.bytes+'B';
+    if(last.dur)line+=' '+Math.round(last.dur/1000)+'s';
+    if(last.err)line+=' '+String(last.err).slice(0,24);
+    if(last.t)line+=' @'+String(last.t).slice(11,19)+'Z';
+  }else{
+    line+=' · no attempt yet';
+  }
+  return line;
+}
+function sttFile(inp){
+  var f=inp&&inp.files&&inp.files[0];
+  if(!f)return;
+  if(f.size>25*1024*1024){alert('الملف كبير أوي. اختار تسجيل أقصر من دقيقتين.');return}
+  STT.mode='fields';STT.t0=0;STT.mime=f.type||'';
+  sttTrace({k:'file',bytes:f.size,dur:0,err:'',mode:'fields',mime:STT.mime});
+  sttSend(f);
+  try{inp.value=''}catch(e){}
 }
 function sttTraceSend(){
   try{
@@ -1642,7 +1686,8 @@ document.addEventListener('focusin',function(e){
   var id=e.target&&e.target.id;
   if(id&&STT_NAMES[id]){STT.target=id;var el=$('stt_tg');if(el)el.textContent=STT_NAMES[id];}
 });
-function sttStatus(t){var el=$('stt_st');if(el)el.textContent=t||''}
+function sttStatus(t){var el=$('stt_st');if(el)el.textContent=t||'';sttDiagUpdate()}
+setInterval(function(){if(document.getElementById('stt_diag'))sttDiagUpdate()},700);
 function fillFields(f){
   if(!f)return 0;
   var map={v_c:'complaint',v_dx:'diagnosis',v_rx:'prescription',v_n:'notes'},n=0;
@@ -1718,13 +1763,13 @@ function sttSend(blobIn){
   };
   // every failure keeps the recording so he can retry without talking again
   var fail=function(msg,kind,status){
-    sttTrace({k:kind||'fail',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:String(status||''),mode:mode,mime:STT.mime||''});
+    sttTrace({k:kind||'fail',src:blobIn?'file':'rec',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:String(status||''),mode:mode,mime:STT.mime||''});
     sttTraceSend();
     alert(msg);sttRetryShow(true);sttStatus('');reset();
   };
   if(!blob.size){
     var dur0=STT.t0?Date.now()-STT.t0:0;
-    sttTrace({k:'zero',bytes:0,dur:dur0,err:'empty_blob',mode:STT.mode,mime:STT.mime||''});
+    sttTrace({k:'zero',src:blobIn?'file':'rec',bytes:0,dur:dur0,err:'empty_blob',mode:STT.mode,mime:STT.mime||''});
     STT.mimeIdx=(STT.mimeIdx+1)%STT_MIMES.length;
     sttTraceSend();
     alert('التسجيل طلع فاضي — مفيش صوت اتسجل خالص. اتأكد إن المايك مسموح للتطبيق وإن مفيش تطبيق تاني شغال عليه، وبعدين سجّل تاني (التطبيق هيستخدم طريقة تسجيل تانية أوتوماتيك).');
@@ -1737,7 +1782,7 @@ function sttSend(blobIn){
   sttStatus('بيفرغ الكلام...');
   var fd=new FormData();fd.append('audio',blob,'clip.webm');fd.append('language','ar');
   if(mode==='fields')fd.append('mode','fields');
-  var done=function(){STT.lastBlob=null;sttRetryShow(false)};
+  var done=function(){STT.lastBlob=null;sttRetryShow(false);sttDiagUpdate()};
   (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
     if(!tk){fail('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.','notoken');return null}
     return fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:fd});
@@ -1757,7 +1802,7 @@ function sttSend(blobIn){
     if(mode==='fields'){
       var n=fillFields(j.fields);
       if(n>0){
-        sttTrace({k:'ok',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,fields:n,mime:STT.mime||''});
+        sttTrace({k:'ok',src:blobIn?'file':'rec',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,fields:n,mime:STT.mime||''});
         sttTraceSend();
         done();
         sttStatus('تم ✓ اتعبت '+n+' خانة. راجعها قبل الحفظ.');
@@ -1786,7 +1831,7 @@ function sttSend(blobIn){
         nn.value=(nn.value?nn.value.replace(/\s+$/,'')+'\n\n':'')+block;
       }
     }
-    sttTrace({k:'ok',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,mime:STT.mime||''});
+    sttTrace({k:'ok',src:blobIn?'file':'rec',bytes:blob.size,dur:STT.t0?Date.now()-STT.t0:0,err:'',mode:mode,textLen:txt.length,mime:STT.mime||''});
     sttTraceSend();
     done();
     sttStatus(pts.length?'تم ✓ راجع النص قبل الحفظ.':'النص اتكتب في الخانة. الملخص مش جاهز دلوقتي — اكتب النقاط بنفسك لو محتاج.');
