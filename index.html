@@ -701,7 +701,7 @@ function R(h){$('app').innerHTML=h}
 
 /* ===== v3 ===== */
 function mig(d){
-  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
+  d.patients=d.patients||[];d.visits=d.visits||[];d.appts=d.appts||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];d.requests=d.requests||[];
   if(!d.vsched)d.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   if(!d.vopt)d.vopt=DEFOPT.map(function(x){return{id:x[0],name:x[1],m:x[2]}});
   return d;
@@ -1261,8 +1261,9 @@ function visitForm(pid,vid,aid){window.curPhPatientId=pid;window.curPhVisitId=vi
    '<div class="muted" style="font-size:12px;margin:2px 0 4px">تقدر تتكلم بدل ما تكتب: دوس ميك الكيبورد واتكلم.</div>'+
    '<div class="card" style="border:1px solid #cfd8dc">'+
    '<div class="row" style="justify-content:space-between;align-items:center"><b>🎙️ اكتب بالكلام</b><span class="tag" id="stt_tg">الشكوى</span></div>'+
-   '<div class="muted" style="font-size:12px;margin:4px 0 6px">دوس على الخانة اللي عايز تكتب فيها الأول، وبعدين سجّل. أقصى مدة دقيقتين. الصوت بيتبعت لخدمة خارجية (Groq) يتكتب، ومش بيتحفظ عندنا.</div>'+
-   '<button type="button" class="b s big" id="stt_b" style="width:100%" onclick="sttToggle()">🎙️ ابدأ التسجيل</button>'+
+   '<div class="muted" style="font-size:12px;margin:4px 0 6px">سجّل مرة واحدة والدكتور يقول كل حاجة، أو دوس على خانة الأول وبعدين سجّل. أقصى مدة دقيقتين. الصوت بيتبعت لخدمة تحويل الكلام لنص على الإنترنت، ومش بيتحفظ عندنا.</div>'+
+   '<button type="button" class="b big" id="stt_all" style="width:100%;margin-bottom:6px" onclick="sttAll()">🎙️ سجّل كل حاجة مرة واحدة</button>'+
+   '<button type="button" class="b s big" id="stt_b" style="width:100%" onclick="sttToggle()">🎙️ ابدأ التسجيل لخانة واحدة</button>'+
    '<div class="row" style="justify-content:space-between;margin-top:4px"><span class="muted" id="stt_st" style="font-size:12px"></span><span class="muted" id="stt_tm" style="font-size:12px"></span></div>'+
    '</div>'+
    '<label>الشكوى</label><textarea id="v_c">'+esc(v.complaint)+'</textarea>'+
@@ -1600,20 +1601,34 @@ function preVisitCard(id){
 }
 
 /* ---------- ٣) الكتابة بالكلام (Groq عبر Supabase Edge Function) ---------- */
-var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000};
+var STT={rec:null,chunks:[],timer:null,t0:0,target:'v_c',stream:null,MAX:120000,mode:'one'};
 var STT_NAMES={'v_c':'الشكوى','v_dx':'التشخيص','v_rx':'العلاج / الروشتة','v_n':'ملاحظات وخطة'};
 document.addEventListener('focusin',function(e){
   var id=e.target&&e.target.id;
   if(id&&STT_NAMES[id]){STT.target=id;var el=$('stt_tg');if(el)el.textContent=STT_NAMES[id];}
 });
 function sttStatus(t){var el=$('stt_st');if(el)el.textContent=t||''}
+function fillFields(f){
+  if(!f)return 0;
+  var map={v_c:'complaint',v_dx:'diagnosis',v_rx:'prescription',v_n:'notes'},n=0;
+  Object.keys(map).forEach(function(id){
+    var v=String(f[map[id]]||'').trim();if(!v)return;
+    var el=$(id);if(!el)return;
+    el.value=el.value.trim()?el.value.replace(/\s+$/,'')+'\n'+v:v;
+    n++;
+  });
+  return n;
+}
 function sttFmt(ms){var s=Math.floor(ms/1000);return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+(s%60)).slice(-2)}
 function sttTick(){
   var el=$('stt_tm');if(el)el.textContent=sttFmt(Date.now()-STT.t0);
   if(Date.now()-STT.t0>STT.MAX)sttStop();
 }
-function sttToggle(){
+function sttToggle(){sttStart('one')}
+function sttAll(){sttStart('fields')}
+function sttStart(mode){
   if(STT.rec){sttStop();return}
+  STT.mode=mode||'one';
   if(!navigator.mediaDevices||!window.MediaRecorder){alert('المتصفح ده مش بيدعم التسجيل. استخدم كروم.');return}
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
     STT.stream=st;STT.chunks=[];STT.t0=Date.now();
@@ -1622,7 +1637,8 @@ function sttToggle(){
     STT.rec.onstop=sttSend;
     STT.rec.start();
     STT.timer=setInterval(sttTick,500);
-    var b=$('stt_b');if(b){b.textContent='⏹ إيقاف وإرسال';b.className='b d big'}
+    var bb=(STT.mode==='fields')?$('stt_all'):$('stt_b');
+    if(bb){bb.textContent='⏹ إيقاف وإرسال';bb.className='b d big'}
     sttStatus('جاري التسجيل... اتكلم عادي.');
   }).catch(function(e){
     var m=(e&&e.name)||'';
@@ -1636,18 +1652,25 @@ function sttStop(){
   clearInterval(STT.timer);STT.timer=null;
   try{STT.rec.stop()}catch(e){}
   if(STT.stream){STT.stream.getTracks().forEach(function(t){t.stop()});STT.stream=null}
-  var b=$('stt_b');if(b){b.textContent='⏳ جاري التحويل...';b.disabled=true}
+  var b=(STT.mode==='fields')?$('stt_all'):$('stt_b');
+  if(b){b.textContent='⏳ جاري التحويل...';b.disabled=true}
   sttStatus('');
 }
 function sttSend(){
   var blob=new Blob(STT.chunks,{type:'audio/webm'});
   STT.chunks=[];STT.rec=null;
-  var reset=function(){var b=$('stt_b');if(b){b.textContent='🎙️ ابدأ التسجيل';b.className='b s big';b.disabled=false}var tm=$('stt_tm');if(tm)tm.textContent=''};
+  var reset=function(){
+    [['stt_b','🎙️ ابدأ التسجيل لخانة واحدة','b s big'],['stt_all','🎙️ سجّل كل حاجة مرة واحدة','b big']].forEach(function(x){
+      var b=$(x[0]);if(b){b.textContent=x[1];b.className=x[2];b.disabled=false}
+    });
+    var tm=$('stt_tm');if(tm)tm.textContent='';
+  };
   if(!blob.size){reset();return}
   if(blob.size>25*1024*1024){alert('التسجيل كبير أوي. سجّل مدة أقصر (أقل من دقيقتين).');reset();return}
   var cfg=window.CLINIC_CLOUD||{};
   sttStatus('بيفرغ الكلام...');
   var fd=new FormData();fd.append('audio',blob,'clip.webm');fd.append('language','ar');
+  var mode=STT.mode||'one';if(mode==='fields')fd.append('mode','fields');
   (window.clinicToken?window.clinicToken():Promise.resolve('')).then(function(tk){
     if(!tk){alert('لازم تسجل دخول الأول عشان تستخدم الكتابة بالكلام.');reset();return null}
     return fetch(cfg.url+'/functions/v1/sc-voice',{method:'POST',headers:{'Authorization':'Bearer '+tk,'apikey':cfg.anonKey},body:fd});
@@ -1664,6 +1687,12 @@ function sttSend(){
     if(!j)return;
     var txt=(j.text||'').trim();
     if(!txt){alert('مسجلش كلام واضح. جرب تاني واتكلم أقرب للمايك.');reset();return}
+    if(mode==='fields'){
+      var n=fillFields(j.fields);
+      sttStatus(n?'تم ✓ اتعبت '+n+' خانة. راجعها قبل الحفظ.':'الكلام اتكتب تحت، بس مقدرتش أوزعه على الخانات.');
+      setTimeout(function(){sttStatus('')},9000);
+      reset();return;
+    }
     var f=$(STT.target);
     if(f)f.value=(f.value?f.value.replace(/\s+$/,'')+' ':'')+txt;
     var pts=j.points||[];
