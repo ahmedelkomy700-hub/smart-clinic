@@ -961,6 +961,15 @@ function bandPct(L,M,S,v){
   return 100*0.5*(1+erf(z/Math.SQRT2));
 }
 var BANDS=[5,10,25,50,75,90,95];
+/* English wording for the band sentence (the rest of the screen stays Arabic). */
+var GKE={w:{t:'Weight',u:'kg'},h:{t:'Height',u:'cm'},c:{t:'Head circumference',u:'cm'}};
+function ageEn(mo){
+  if(mo<24){var m=Math.round(mo);return m<1?'at birth':'at '+m+(m===1?' month':' months')}
+  var y=Math.floor(mo/12),r=mo-12*y;
+  if(r<2)return 'at '+y+(y===1?' year':' years');
+  if(r<8)return 'at '+y+'\u00bd years';
+  return 'at '+(y+1)+' years';
+}
 /* Band label from the printed curves of the same reference the book reprints.
    Five labels only: below 5, on a printed curve (within 1.5 percentile points), between two
    printed curves (lower first), at or above 95. No percentile number, no Z, no decimals. */
@@ -972,10 +981,10 @@ function bandOf(key,mo,val){
   else s=sex+'_c0';
   var row=lmsAt(s,mo);if(!row)return null;
   var p=bandPct(row[1],row[2],row[3],+val);if(!isFinite(p))return null;
-  if(p<5)return 'أقل من ٥';
-  if(p>=95)return 'أعلى من ٩٥';
-  for(var i=0;i<BANDS.length;i++){var c=BANDS[i];if(Math.abs(p-c)<=1.5)return 'على منحنى '+arNum(c)}
-  for(var j=0;j<BANDS.length-1;j++){if(p>BANDS[j]&&p<BANDS[j+1])return 'بين '+arNum(BANDS[j])+' و '+arNum(BANDS[j+1])}
+  if(p<5)return 'below 5th percentile';
+  if(p>=95)return 'above 95th percentile';
+  for(var i=0;i<BANDS.length;i++){var c=BANDS[i];if(Math.abs(p-c)<=1.5)return c+'th percentile'}
+  for(var j=0;j<BANDS.length-1;j++){if(p>BANDS[j]&&p<BANDS[j+1])return 'between '+BANDS[j]+'th and '+BANDS[j+1]+'th'}
   return null;
 }
 function gDot(c,mo,val){
@@ -1020,7 +1029,7 @@ function growth(pid,kind){
      '<div class="muted" style="font-size:11px;margin-top:5px" onclick="gSrc(\''+key+'\')">من كتاب AAP - صفحة '+arNum(c.pg)+' (اضغط للتفاصيل)</div></div>';
   if(last){
     var band=bandOf(key,last.mo,last.val);
-    var sent=k.t+' '+arFmt(last.val)+' '+k.u+' '+ageAr(last.mo)+(band?'، '+band:'');
+    var sent=GKE[kind].t+' '+last.val+' '+GKE[kind].u+' '+ageEn(last.mo)+(band?': '+band:'');
     h+='<div class="card" style="font-size:14px">'+sent+'</div>';
   }else{
     h+='<div class="card muted">لا توجد قياسات '+k.t+' مسجلة لهذا الطفل في هذا العمر.</div>';
@@ -1048,7 +1057,7 @@ function growthLine(p){
     if(!vs.length)return;
     var v=+vs[0][kk[1]],mo2=monthsBetween(dob,vs[0].date);if(mo2<0)return;
     var key=chartKey(kk[0],sex,mo2),band=bandOf(key,mo2,v);
-    out.push(GK[kk[0]].t+' '+arFmt(v)+' '+GK[kk[0]].u+' '+ageAr(mo2)+(band?'، '+band:''));
+    out.push(GKE[kk[0]].t+' '+v+' '+GKE[kk[0]].u+' '+ageEn(mo2)+(band?': '+band:''));
   });
   return out.join(' · ');
 }
@@ -1674,7 +1683,7 @@ function preVisitCard(id){
   return h+'</div>';
 }
 
-var BUILD='sc-2026-12-09-1345';
+var BUILD='sc-2026-12-09-1350';
 
 /* ---------- ٤) التحاليل ---------- */
 var LABS=[
