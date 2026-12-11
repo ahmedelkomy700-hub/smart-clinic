@@ -205,7 +205,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   /* ---------- data ---------- */
   var FIELD_AR = { weight: 'الوزن', height: 'الطول', hc: 'محيط الرأس', fee: 'الفلوس', paid: 'المدفوع' };
   function conflictHTML(id) {
-    var list = lsGet(K_CONF, []).filter(function (c) { return c.id === id && c.field; });
+    var list = lsGet(K_CONF, []).filter(function (c) {
+      if (!c.field) return false;
+      if (c.e === 'patients') return c.id === id;
+      if (c.e === 'visits') { var vs = (db().visits || []); for (var q = 0; q < vs.length; q++) { if (vs[q].id === c.id) return vs[q].pid === id; } }
+      return false;
+    });
     if (!list.length) return '';
     var out = '<div class="card" style="font-size:13px;border-right:4px solid #8a6d1f">';
     out += '<div style="margin-bottom:4px"><b>قياس وصلك من جهاز تاني ومحتاج مراجعة</b></div>';
