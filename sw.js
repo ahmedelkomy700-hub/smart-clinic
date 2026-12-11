@@ -1,6 +1,6 @@
-const CACHE = 'smartclinic-v3';
+const CACHE = 'smartclinic-v4';
 const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon-180.png', 'favicon-32.png',
-  './g/c_f0.jpg', './g/c_fhc.jpg', './g/c_f2.jpg', './g/c_m0.jpg', './g/c_mhc.jpg', './g/c_m2.jpg'];
+  './g/c_f0.jpg', './g/c_fhc.jpg', './g/c_f2.jpg', './g/c_m0.jpg', './g/c_mhc.jpg', './g/c_m2.jpg', './g/c_b0.jpg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
 });
