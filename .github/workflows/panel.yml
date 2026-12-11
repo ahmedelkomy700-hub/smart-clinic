@@ -14,15 +14,19 @@ jobs:
           names=$(ls g/*.b64 g/g/*.b64 2>/dev/null | xargs -n1 basename | sed -E 's/\.part[0-9]+\.b64$//; s/\.b64$//' | sort -u)
           echo "targets: $names"
           for t in $names; do
+            case "$t" in
+              *.*) out="g/$t" ;;
+              *)   out="g/c_$t.jpg" ;;
+            esac
             files=$(for f in g/${t}.part*.b64 g/g/${t}.part*.b64 g/${t}.b64 g/g/${t}.b64; do
                       [ -f "$f" ] || continue
                       n=$(echo "$f" | sed -nE 's/.*\.part([0-9]+)\.b64$/\1/p')
                       echo "${n:-0} $f"
                     done | sort -n | cut -d' ' -f2)
-            echo "== $t <- $files"
-            cat $files | tr -d '\n' | base64 -d > "g/$t"
-            ls -l "g/$t"
-            md5sum "g/$t"
+            echo "== $out <- $files"
+            cat $files | tr -d '\n' | base64 -d > "$out"
+            ls -l "$out"
+            md5sum "$out"
           done
       - name: commit the images
         run: |
