@@ -1,4 +1,4 @@
-name: decode panel
+name: decode panels
 on:
   workflow_dispatch:
 permissions:
@@ -8,14 +8,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: decode the panel parts
+      - name: decode every panel set present
         run: |
-          cat g/g/c_f2.part1.b64 g/g/c_f2.part2.b64 g/c_f2.part3.b64 | tr -d '\n' | base64 -d > g/c_f2.jpg
-          ls -l g/c_f2.jpg
-          md5sum g/c_f2.jpg
-      - name: commit the image
+          set -u
+          names=$(ls g/*.b64 g/g/*.b64 2>/dev/null | xargs -n1 basename | sed -E 's/\.part[0-9]+\.b64$//; s/\.b64$//' | sort -u)
+          echo "targets: $names"
+          for t in $names; do
+            files=$(for f in g/${t}.part*.b64 g/g/${t}.part*.b64 g/${t}.b64 g/g/${t}.b64; do
+                      [ -f "$f" ] || continue
+                      n=$(echo "$f" | sed -nE 's/.*\.part([0-9]+)\.b64$/\1/p')
+                      echo "${n:-0} $f"
+                    done | sort -n | cut -d' ' -f2)
+            echo "== $t <- $files"
+            cat $files | tr -d '\n' | base64 -d > "g/$t"
+            ls -l "g/$t"
+            md5sum "g/$t"
+          done
+      - name: commit the images
         run: |
           git config user.name "smart-clinic-panel"
           git config user.email "actions@users.noreply.github.com"
-          git add g/c_f2.jpg
-          if git diff --cached --quiet; then echo "no change"; else git commit -m "Add girls 2-20 growth panel image"; git push origin HEAD:main; fi
+          git add g
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "Decode growth panel images"; git push origin HEAD:main; fi
