@@ -1,0 +1,21 @@
+name: decode panel
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: decode the panel parts
+        run: |
+          cat g/c_f2.part1.b64 g/c_f2.part2.b64 g/c_f2.part3.b64 | tr -d '\n' | base64 -d > g/c_f2.jpg
+          ls -l g/c_f2.jpg
+          md5sum g/c_f2.jpg
+      - name: commit the image
+        run: |
+          git config user.name "smart-clinic-panel"
+          git config user.email "actions@users.noreply.github.com"
+          git add g/c_f2.jpg
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "Add girls 2-20 growth panel image"; git push origin HEAD:main; fi
