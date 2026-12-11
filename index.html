@@ -1014,13 +1014,13 @@ function growth(pid,kind){
   pts.forEach(function(x){
     var d=gDot(c,x.mo,x.val);
     if(d.x<0||d.x>1||d.y<0||d.y>1)return;
-    dots+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#1b2b2c;opacity:.55"></div>';
+    dots+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#1b2b2c;opacity:.55"></div>';
   });
   if(last){
     var d=gDot(c,last.mo,last.val);
     if(d.x>=0&&d.x<=1&&d.y>=0&&d.y<=1){
-      dots+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:#c0392b;border:2px solid #fff;box-shadow:0 0 0 1px #c0392b"></div>'+
-        '<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:34px;height:0;margin:-1px 0 0 8px;border-top:2px solid #c0392b"></div>'+
+      dots+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#c0392b;border:1px solid #fff;box-shadow:0 0 0 1px #c0392b"></div>'+
+        '<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:34px;height:0;margin:-1px 0 0 4px;border-top:2px solid #c0392b"></div>'+
         '<div dir="ltr" style="position:absolute;left:'+((d.x*100)+6).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;transform:translateY(-50%);background:#fff;color:#c0392b;font-size:12px;font-weight:700;padding:0 3px;white-space:nowrap;unicode-bidi:isolate">'+last.val+' '+GKE[kind].u+'</div>';
     }
   }
@@ -1683,7 +1683,7 @@ function preVisitCard(id){
   return h+'</div>';
 }
 
-var BUILD='sc-2026-12-09-1400';
+var BUILD='sc-2026-12-11-1800';
 
 /* ---------- ٤) التحاليل ---------- */
 var LABS=[
