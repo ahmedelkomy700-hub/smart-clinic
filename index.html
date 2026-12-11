@@ -203,17 +203,69 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   /* ---------- data ---------- */
+  var FIELD_AR = { weight: 'الوزن', height: 'الطول', hc: 'محيط الرأس', fee: 'الفلوس', paid: 'المدفوع' };
+  function conflictHTML(id) {
+    var list = lsGet(K_CONF, []).filter(function (c) { return c.id === id && c.field; });
+    if (!list.length) return '';
+    var out = '<div class="card" style="font-size:13px;border-right:4px solid #8a6d1f">';
+    out += '<div style="margin-bottom:4px"><b>قياس وصلك من جهاز تاني ومحتاج مراجعة</b></div>';
+    list.forEach(function (c) {
+      var nm = FIELD_AR[c.field] || c.field;
+      out += '<div style="margin:6px 0">' + esc(nm) + ': عندك <b>' + esc(String(c.local)) + '</b> · من الجهاز التاني <b>' + esc(String(c.server)) + '</b>'
+        + '<div class="row" style="gap:6px;margin-top:6px">'
+        + '<button class="b s" style="flex:1" onclick="pickConflict(\'' + c.e + '\',\'' + c.id + '\',\'' + c.field + '\',\'local\')">خلّي قياسي</button>'
+        + '<button class="b s" style="flex:1" onclick="pickConflict(\'' + c.e + '\',\'' + c.id + '\',\'' + c.field + '\',\'server\')">خلّي قياس الجهاز التاني</button>'
+        + '</div></div>';
+    });
+    return out + '</div>';
+  }
+  window.conflictHTML = conflictHTML;
+  window.pickConflict = function (e, id, field, which) {
+    var list = lsGet(K_CONF, []);
+    var c = list.filter(function (x) { return x.e === e && x.id === id && x.field === field; })[0];
+    if (!c) return;
+    var arr = db()[e] || [];
+    var rec = arr.filter(function (r) { return r.id === id; })[0];
+    if (rec) rec[field] = (which === 'local') ? c.local : c.server;
+    lsSet(K_CONF, list.filter(function (x) { return !(x.e === e && x.id === id && x.field === field); }));
+    persist();
+    if (typeof queueDiff === 'function') queueDiff();
+    if (typeof flush === 'function') flush();
+    syncBadge();
+    if (typeof patient === 'function' && document.querySelector('#app')) { go(function () { patient(id); }); }
+  };
+  /* ---- conflicts: never let a pull overwrite a field that still has a pending local edit ---- */
+  function parkConflict(e, id, field, localV, serverV) {
+    var list = lsGet(K_CONF, []).filter(function (c) { return !(c.e === e && c.id === id && c.field === field); });
+    list.push({ e: e, id: id, field: field, local: localV, server: serverV, at: new Date().toISOString() });
+    lsSet(K_CONF, list.slice(-40));
+  }
   function mergeRows(table, rows) {
     var d = db(); if (!d) return false;
     if (!d[table]) d[table] = [];
     var byId = {}; d[table].forEach(function (r, i) { byId[r.id] = i; });
     var changed = false;
+    var ops = lsGet(K_OUT, []);
+    var pend = {};
+    ops.forEach(function (o) { if (o && o.t === 'up' && o.e && o.id) pend[o.e + '|' + o.id] = o; });
+    var parked = false;
     (rows || []).forEach(function (row) {
       var i = byId[row.id];
       if (row.deleted) { if (i !== undefined) { d[table].splice(i, 1); changed = true; } return; }
+      var op = pend[table + '|' + row.id];
+      if (op && op.data && row.data) {
+        Object.keys(op.data).forEach(function (f) {
+          if (JSON.stringify(op.data[f]) !== JSON.stringify(row.data[f])) {
+            parkConflict(table, row.id, f, op.data[f], row.data[f]);
+            op.data[f] = row.data[f];   /* the flush must not overwrite it again */
+            parked = true;
+          }
+        });
+      }
       if (i === undefined) { d[table].push(row.data); changed = true; }
       else { d[table][i] = row.data; changed = true; }
     });
+    if (parked) lsSet(K_OUT, ops);
     return changed;
   }
   function applyMoney(rows) {
@@ -361,7 +413,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             Object.keys(row.data).forEach(function (kk) {
               if (JSON.stringify(cur.data[kk]) !== JSON.stringify(row.data[kk])) dif.push(kk);
             });
-            if (dif.length) conf.push({ e: op.e, id: row.id, at: new Date().toISOString(), fields: dif });
+            /* conflicts are parked on the pull side (mergeRows); the badge only shows what the user must resolve */
             return Object.assign({}, row, { data: Object.assign({}, cur.data, row.data) });
           }
           return row;
@@ -1090,6 +1142,7 @@ function growth(pid,kind){
   }else{
     h+='<div class="card muted">لا توجد قياسات '+k.t+' مسجلة لهذا الطفل في هذا العمر.</div>';
   }
+  h+=conflictHTML(pid);
   h+='<div class="muted" style="font-size:12px">المنحنيات المطبوعة في الكتاب. النقطة الحمراء هي آخر قياس مسجل.</div>';
   R(h);
 }
@@ -1401,7 +1454,7 @@ function patient(id){
   }
   var vs=db.visits.filter(function(v){return v.pid===id}).sort(function(a,b){return a.date<b.date?1:-1});
   var as=db.appts.filter(function(a){return a.pid===id&&a.status==='محجوز'}).sort(function(a,b){return a.date<b.date?-1:1});
-  var h=preVisitCard(id)+'<div class="card"><div class="row"><b>'+esc(p.name)+'</b>'+(p.sex?'<span class="tag">'+esc(p.sex)+'</span>':'')+'</div>'+
+  var h=conflictHTML(id)+preVisitCard(id)+'<div class="card"><div class="row"><b>'+esc(p.name)+'</b>'+(p.sex?'<span class="tag">'+esc(p.sex)+'</span>':'')+'</div>'+
    '<div>العمر: '+esc(ageOf(p)||'غير محدد')+'</div>'+
    (p.guardian?'<div>ولي الأمر: '+esc(p.guardian)+'</div>':'')+
    (p.phone?'<div>تليفون: <a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a></div>':'')+
