@@ -112,7 +112,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var K_APP = 'sc_v1', K_SNAP = 'sc_snap_v1', K_OUT = 'sc_outbox_v1',
       K_PULL = 'sc_pull_v1', K_PIN = 'sc_pin_v1', K_BIO = 'sc_bio_v1',
       K_ROLE = 'sc_role_v1', K_MEM = 'sc_member_v1',
-      K_CRED = 'sc_cred_v1', K_TRIES = 'sc_pin_tries_v1', K_BLOCK = 'sc_pin_block_v1';
+      K_CRED = 'sc_cred_v1', K_TRIES = 'sc_pin_tries_v1', K_BLOCK = 'sc_pin_block_v1',
+      K_CONF = 'sc_conf_v1';
   var sb = null, session = null, member = null;
   var SEC_ENT = ['appts', 'patients'];
   function isSec() { return !!(member && member.role === 'secretary'); }
@@ -344,9 +345,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       lsSet(K_OUT, []);
       lsSet(K_SNAP, currentSnap());
       setStatus('متزامن');
+      setTimeout(syncBadge, 1600);
     } catch (err) {
       warn('flush', err && err.message);
-      setStatus('مش متزامن - هيحاول تاني');
+      syncBadge();
     }
     flushing = false;
   }
@@ -356,6 +358,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     s.textContent = t || '';
     s.style.opacity = t ? '1' : '0';
   }
+  /* quiet sync badge: shows only while offline or while something is still waiting,
+     and clears itself as soon as the outbox is empty and the connection is back */
+  function syncBadge() {
+    var s = el('cloudStatus'); if (!s) return;
+    var n = lsGet(K_OUT, []).length, c = lsGet(K_CONF, []).length;
+    var off = (typeof navigator !== 'undefined' && navigator.onLine === false);
+    var t = '', bg = '#0f6466';
+    if (off && n) { t = 'بدون نت · ' + n + ' في الانتظار'; bg = '#8a6d1f'; }
+    else if (off) { t = 'بدون نت · شغال من الذاكرة'; bg = '#8a6d1f'; }
+    else if (n) { t = 'بيزامن · ' + n; bg = '#8a6d1f'; }
+    else if (c) { t = c + ' تعديل محفوظ فوق تعديل تاني'; bg = '#8a6d1f'; }
+    s.style.background = bg;
+    s.textContent = t;
+    s.style.opacity = t ? '1' : '0';
+  }
+  window.clinicBadge = syncBadge;
+  window.clinicConflicts = function () { return lsGet(K_CONF, []); };
+  window.clinicClearConflicts = function () { lsSet(K_CONF, []); syncBadge(); };
 
   /* ---------- realtime ---------- */
   function subscribe() {
@@ -598,7 +618,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       total = await pull();
     } catch (e) {
       online = false; warn('offline', e && e.message);
-      setStatus('من غير نت - البيانات بتتزامن لما الشبكة ترجع');
+      syncBadge();
     }
     /* first login on a device that still has the old app's data */
     var localN = ((db().patients || []).length) + ((db().visits || []).length);
@@ -619,6 +639,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       persist();
     }
     if (online) { subscribe(); flush(); }
+    syncBadge();
     gate(false);
     addSignOutBtn();
     window.__cloudAuthed = true;
@@ -652,9 +673,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       window.R = function (h) { oR(h); applyRole(); };
     } catch (e) { warn('wrap', e); }
     document.addEventListener('focusout', function () { setTimeout(function () { if (refreshLater) { refreshLater = false; refreshUI(); } }, 400); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) flush(); });
-    window.addEventListener('online', function () { flush(); });
-    setInterval(function () { if (lsGet(K_OUT, []).length) flush(); }, 15000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { flush(); syncBadge(); } });
+    window.addEventListener('online', function () { syncBadge(); flush(); });
+    window.addEventListener('offline', function () { syncBadge(); });
+    setInterval(function () { if (lsGet(K_OUT, []).length) flush(); syncBadge(); }, 15000);
     boot().catch(function (e) { warn('boot', e); gate(true, 'مش قادر أوصل للسيرفر'); });
   });
 
@@ -991,6 +1013,24 @@ function gDot(c,mo,val){
   var px=c.x0+c.xs*mo, py=c.y0-c.ys*val, b=c.box;
   return {x:(px-b[0])/(b[2]-b[0]),y:(py-b[1])/(b[3]-b[1])};
 }
+var GZOOM={};
+function gDots(c,pts,last,m,u){
+  var s=m||1,out='';
+  pts.forEach(function(x){
+    var d=gDot(c,x.mo,x.val);
+    if(d.x<0||d.x>1||d.y<0||d.y>1)return;
+    out+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:'+(4*s)+'px;height:'+(4*s)+'px;margin:'+(-2*s)+'px 0 0 '+(-2*s)+'px;border-radius:50%;background:#1b2b2c;opacity:.55"></div>';
+  });
+  if(last){
+    var d=gDot(c,last.mo,last.val);
+    if(d.x>=0&&d.x<=1&&d.y>=0&&d.y<=1){
+      out+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:'+(7*s)+'px;height:'+(7*s)+'px;margin:'+(-3.5*s)+'px 0 0 '+(-3.5*s)+'px;border-radius:50%;background:#c0392b;border:1px solid #fff;box-shadow:0 0 0 1px #c0392b"></div>'+
+        '<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:'+(34*s)+'px;height:0;margin:-1px 0 0 '+(4*s)+'px;border-top:'+(2*s)+'px solid #c0392b"></div>'+
+        '<div dir="ltr" style="position:absolute;left:'+((d.x*100)+6).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;transform:translateY(-50%);background:#fff;color:#c0392b;font-size:'+(12*s)+'px;font-weight:700;padding:0 3px;white-space:nowrap;unicode-bidi:isolate">'+last.val+' '+u+'</div>';
+    }
+  }
+  return out;
+}
 function growth(pid,kind){
   var p=P(pid);if(!p){goBack();return}
   setAcc(p);kind=kind||'w';
@@ -1010,20 +1050,8 @@ function growth(pid,kind){
     .filter(function(x){return x.mo>=c.lo&&x.mo<=c.hi})
     .sort(function(a,b){return a.mo-b.mo});
   var last=pts.length?pts[pts.length-1]:null;
-  var dots='';
-  pts.forEach(function(x){
-    var d=gDot(c,x.mo,x.val);
-    if(d.x<0||d.x>1||d.y<0||d.y>1)return;
-    dots+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#1b2b2c;opacity:.55"></div>';
-  });
-  if(last){
-    var d=gDot(c,last.mo,last.val);
-    if(d.x>=0&&d.x<=1&&d.y>=0&&d.y<=1){
-      dots+='<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#c0392b;border:1px solid #fff;box-shadow:0 0 0 1px #c0392b"></div>'+
-        '<div style="position:absolute;left:'+(d.x*100).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;width:34px;height:0;margin:-1px 0 0 4px;border-top:2px solid #c0392b"></div>'+
-        '<div dir="ltr" style="position:absolute;left:'+((d.x*100)+6).toFixed(2)+'%;top:'+(d.y*100).toFixed(2)+'%;transform:translateY(-50%);background:#fff;color:#c0392b;font-size:12px;font-weight:700;padding:0 3px;white-space:nowrap;unicode-bidi:isolate">'+last.val+' '+GKE[kind].u+'</div>';
-    }
-  }
+  var dots=gDots(c,pts,last,1,GKE[kind].u);
+  GZOOM[key]=gDots(c,pts,last,2.3,GKE[kind].u);
   h+='<div class="card" style="padding:6px"><div style="position:relative" onclick="gZoom(\''+key+'\')">'+
      '<img src="'+c.img+'" style="width:100%;display:block">'+dots+'</div>'+
      '<div class="muted" style="font-size:11px;margin-top:5px" onclick="gSrc(\''+key+'\')">من كتاب AAP - صفحة '+arNum(c.pg)+' (اضغط للتفاصيل)</div></div>';
@@ -1046,7 +1074,7 @@ function gZoom(key){
   var d=document.createElement('div');
   d.style.cssText='position:fixed;inset:0;background:#000;z-index:9999;overflow:auto;-webkit-overflow-scrolling:touch';
   d.onclick=function(){d.remove()};
-  d.innerHTML='<img src="'+c.img+'" style="width:230%;max-width:none;display:block">';
+  d.innerHTML='<div style="position:relative;width:230%">'+'<img src="'+c.img+'" style="width:100%;display:block">'+(GZOOM[key]||'')+'</div>';
   document.body.appendChild(d);
 }
 function growthLine(p){
