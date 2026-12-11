@@ -281,6 +281,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var ops = lsGet(K_OUT, []);
     function put(op) {
       ops = ops.filter(function (o) { return !(o.t === op.t && o.e === op.e && o.id === op.id); });
+      op.base = lsGet(K_PULL, '') || '';
       ops.push(op);
     }
     ents().forEach(function (e) {
@@ -317,7 +318,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!ops.length) return;
     flushing = true;
     var cid = member ? member.clinic_id : null, uid = session.user.id;
-    var byEnt = {};
+    var byEnt = {}, opById = {}, conf = [];
     try {
       for (var i = 0; i < ops.length; i++) {
         var o = ops[i];
@@ -336,14 +337,38 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           continue;
         }
         (byEnt[o.e] = byEnt[o.e] || []).push(rowFor(o.e, o.id, o.data, cid, uid));
+        opById[o.id] = o;
       }
       var keys = Object.keys(byEnt);
       for (var j = 0; j < keys.length; j++) {
-        var ru = await sb.from(tbl(keys[j])).upsert(byEnt[keys[j]], { onConflict: 'id' });
+        var rowsW = byEnt[keys[j]], existing = {};
+        var anyBase = rowsW.some(function (r) { var o = opById[r.id]; return !!(o && o.base); });
+        if (anyBase) {
+          try {
+            var rq = await sb.from(tbl(keys[j])).select('id,data,updated_at');
+            if (!rq.error && rq.data) rq.data.forEach(function (r) { existing[r.id] = r; });
+          } catch (e3) {}
+        }
+        rowsW = rowsW.map(function (row) {
+          var cur = existing[row.id], op = opById[row.id];
+          /* if that record changed on the server after our last sync, keep their other
+             fields and let our edit win only on the fields we actually touched */
+          if (cur && cur.data && op && op.base && cur.updated_at && String(cur.updated_at) > String(op.base)) {
+            var dif = [];
+            Object.keys(row.data).forEach(function (kk) {
+              if (JSON.stringify(cur.data[kk]) !== JSON.stringify(row.data[kk])) dif.push(kk);
+            });
+            if (dif.length) conf.push({ e: op.e, id: row.id, at: new Date().toISOString(), fields: dif });
+            return Object.assign({}, row, { data: Object.assign({}, cur.data, row.data) });
+          }
+          return row;
+        });
+        var ru = await sb.from(tbl(keys[j])).upsert(rowsW, { onConflict: 'id' });
         if (ru.error) throw ru.error;
       }
       lsSet(K_OUT, []);
       lsSet(K_SNAP, currentSnap());
+      if (conf.length) lsSet(K_CONF, lsGet(K_CONF, []).concat(conf).slice(-20));
       setStatus('متزامن');
       setTimeout(syncBadge, 1600);
     } catch (err) {
