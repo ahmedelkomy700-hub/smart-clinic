@@ -1513,6 +1513,62 @@ function delPatient(id){
   db.appts=db.appts.filter(function(v){return v.pid!==id});
   save();stack=[home];go(patients);
 }
+/* weight vs height percentile trend (last two visits that have both) */
+function pctSeries(kind,sex,mo){
+  if(kind==='w')return sex+'_w'+(mo<=24?'0':'2');
+  if(kind==='h')return mo<=24?sex+'_l0':sex+'_s2';
+  return sex+'_c0';
+}
+function pctOf(kind,sex,mo,val){
+  var row=lmsAt(pctSeries(kind,sex,mo),mo);if(!row)return null;
+  var p=bandPct(row[1],row[2],row[3],+val);if(!isFinite(p))return null;
+  return Math.max(0.5,Math.min(99.5,p));
+}
+function bandIdxOf(p){var bi=0,bd=1e9;for(var i=0;i<BANDS.length;i++){var d=Math.abs(p-BANDS[i]);if(d<bd){bd=d;bi=i}}return bi}
+function pctAr(p){return arNum(Math.round(p))+'\u066a'}
+function growthTrend(id){
+  var p=P(id);if(!p)return null;
+  var dob=dobOf(p);if(!dob)return null;
+  var sex=p.sex==='\u0623\u0646\u062b\u0649'?'f':'m';
+  var list=db.visits.filter(function(v){
+    return v.pid===id&&v.date&&v.weight!==''&&v.weight!=null&&+v.weight>0&&v.height!==''&&v.height!=null&&+v.height>0;
+  }).sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:0)});
+  var pts=[];
+  list.forEach(function(v){
+    var mo=monthsBetween(dob,v.date);
+    var w=pctOf('w',sex,mo,+v.weight),h=pctOf('h',sex,mo,+v.height);
+    if(w!=null&&h!=null)pts.push({v:v,mo:mo,w:w,h:h});
+  });
+  if(pts.length<2)return null;
+  var a=pts[pts.length-2],b=pts[pts.length-1];
+  var wd=a.w-b.w,hd=a.h-b.h;
+  var wBand=bandIdxOf(a.w)-bandIdxOf(b.w),hBand=bandIdxOf(a.h)-bandIdxOf(b.h);
+  var wDown=(wd>=10||wBand>=1);
+  var hHeld=(hd<10&&hBand<1);
+  return {prev:a,last:b,flag:(wDown&&hHeld),wd:wd,hd:hd,wBand:wBand,hBand:hBand,n:pts.length};
+}
+function growthTrendCard(id){
+  var t=growthTrend(id);if(!t)return '';
+  var h='<div class="card"><div class="row"><b>\u0627\u0644\u0648\u0632\u0646 \u0648\u0627\u0644\u0637\u0648\u0644 \u0628\u0627\u0644\u0645\u0626\u064a\u0646</b><span class="muted" style="font-size:12px">\u0622\u062e\u0631 \u0632\u064a\u0627\u0631\u062a\u064a\u0646 \u0641\u064a\u0647\u0645\u0627 \u0627\u0644\u0642\u064a\u0627\u0633\u064a\u0646</span></div>'+
+   '<div style="display:flex;gap:8px;margin-top:8px">';
+  [['\u0627\u0644\u0632\u064a\u0627\u0631\u0629 \u0627\u0644\u0633\u0627\u0628\u0642\u0629',t.prev],['\u0622\u062e\u0631 \u0632\u064a\u0627\u0631\u0629',t.last]].forEach(function(x){
+    h+='<div style="flex:1;border:1px solid #cfd8dc;border-radius:10px;padding:8px;text-align:center">'+
+      '<div class="muted" style="font-size:12px">'+x[0]+' \u00b7 '+fdate(x[1].v.date)+'</div>'+
+      '<div style="margin-top:5px">\u0627\u0644\u0648\u0632\u0646 <b>'+pctAr(x[1].w)+'</b></div>'+
+      '<div>\u0627\u0644\u0637\u0648\u0644 <b>'+pctAr(x[1].h)+'</b></div></div>';
+  });
+  h+='</div>';
+  if(t.flag){
+    var hTxt=(t.hd<=0.5?'\u062b\u0627\u0628\u062a \u0639\u0646\u062f '+pctAr(t.last.h):'\u0637\u0644\u0639 \u0645\u0646 '+pctAr(t.prev.h)+' \u0644\u0640 '+pctAr(t.last.h));
+    h+='<div style="margin-top:9px;border:1.5px solid #c0392b;background:#fff5f5;border-radius:10px;padding:9px">'+
+      '<b style="color:#c0392b">\u0627\u0644\u0648\u0632\u0646 \u0646\u0627\u0632\u0644 \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u0637\u0648\u0644</b>'+
+      '<div style="font-size:14px;margin-top:4px">\u0627\u0644\u0648\u0632\u0646 \u0646\u0632\u0644 \u0645\u0646 '+pctAr(t.prev.w)+' \u0644\u0640 '+pctAr(t.last.w)+' \u0648\u0627\u0644\u0637\u0648\u0644 '+hTxt+' ('+fdate(t.prev.v.date)+' \u2190 '+fdate(t.last.v.date)+'). \u064a\u0639\u0646\u064a \u0627\u0644\u0648\u0632\u0646 \u0628\u064a\u0646\u0632\u0644 \u0628\u0627\u0644\u0646\u0633\u0628\u0629 \u0644\u0637\u0648\u0644\u0647\u060c \u0645\u0634 \u0646\u0645\u0648 \u0628\u0637\u064a\u0621 \u0639\u0627\u062f\u064a.</div></div>';
+  } else {
+    h+='<div class="muted" style="font-size:12px;margin-top:7px">\u0645\u0641\u064a\u0634 \u0646\u0632\u0648\u0644 \u0644\u0644\u0648\u0632\u0646 \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u0637\u0648\u0644 \u0628\u064a\u0646 \u0627\u0644\u0632\u064a\u0627\u0631\u062a\u064a\u0646.</div>';
+  }
+  h+='</div>';
+  return h;
+}
 function patient(id){
   var p=P(id);if(!p){goBack();return}
   setAcc(p);
@@ -1534,7 +1590,7 @@ function patient(id){
    (p.history?'<h3>التاريخ المرضي / ملاحظات</h3><pre>'+esc(p.history)+'</pre>':'')+
    vaccSummary(p)+
    '<button class="b s" onclick="go(function(){patientForm(\''+id+'\')})">تعديل البيانات</button></div>'+
-   flagCard(id,p)+
+   growthTrendCard(id)+flagCard(id,p)+
    '<button class="b big" onclick="newVisit(\''+id+'\')">+ كشف جديد</button>'+
    '<button class="b big s" onclick="go(function(){apptForm(null,\''+id+'\')})">حجز موعد</button>'+
    (waNum(p.phone)?'<button class="b big s" onclick="waPatient(\''+id+'\')">'+ic("chat")+' واتساب لولي الأمر</button>':'<button class="b big s" style="opacity:.55" disabled>'+ic("chat")+' واتساب (مفيش رقم مسجل)</button>');
