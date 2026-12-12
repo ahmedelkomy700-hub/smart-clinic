@@ -1545,7 +1545,7 @@ function growthTrend(id){
   var wBand=bandIdxOf(a.w)-bandIdxOf(b.w),hBand=bandIdxOf(a.h)-bandIdxOf(b.h);
   var wDown=(wd>=10||wBand>=1);
   var hHeld=(hd<10&&hBand<1);
-  return {prev:a,last:b,flag:(wDown&&hHeld),wd:wd,hd:hd,wBand:wBand,hBand:hBand,n:pts.length};
+  return {prev:a,last:b,flag:(wDown&&hHeld),wd:wd,hd:hd,dh:(b.h-a.h),wBand:wBand,hBand:hBand,n:pts.length};
 }
 function trendArrow(d){
   var up='<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V6M6 12l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1568,12 +1568,15 @@ function growthTrendCard(id){
   });
   h+='</div>';
   if(t.flag){
-    var hTxt=(t.hd<=0.5?'ثابت عند '+pctAr(t.last.h):'طلع من '+pctAr(t.prev.h)+' لـ '+pctAr(t.last.h));
+    var hTxt;
+    if(t.dh>0.5)hTxt='طلع من '+pctAr(t.prev.h)+' لـ '+pctAr(t.last.h);
+    else if(t.dh<-0.5)hTxt='نزل من '+pctAr(t.prev.h)+' لـ '+pctAr(t.last.h);
+    else hTxt='ثابت عند '+pctAr(t.last.h);
     h+='<div style="margin-top:9px;border:1.5px solid #c0392b;background:#fff5f5;border-radius:10px;padding:9px">'+
-      '<b style="color:#c0392b">الوزن نازل مقابل الطول</b>'+
-      '<div style="font-size:14px;margin-top:4px">الوزن نزل من '+pctAr(t.prev.w)+' لـ '+pctAr(t.last.w)+' والطول '+hTxt+' ('+fdate(t.prev.v.date)+' ← '+fdate(t.last.v.date)+'). يعني الوزن بينزل بالنسبة لطوله، مش نمو بطيء عادي.</div></div>';
+      '<b style="color:#c0392b">مئين الوزن نزل أكتر من مئين الطول</b>'+
+      '<div style="font-size:14px;margin-top:4px">مئين الوزن حسب العمر نزل من '+pctAr(t.prev.w)+' لـ '+pctAr(t.last.w)+'، ومئين الطول حسب العمر '+hTxt+' بين '+fdate(t.prev.v.date)+' و'+fdate(t.last.v.date)+'. نزول الوزن أكبر من نزول الطول — للمراجعة.</div></div>';
   } else {
-    h+='<div class="muted" style="font-size:12px;margin-top:7px">مفيش نزول للوزن مقابل الطول بين الزيارتين.</div>';
+    h+='<div class="muted" style="font-size:12px;margin-top:7px">مفيش نزول في مئين الوزن أكتر من مئين الطول بين الزيارتين.</div>';
   }
   h+='</div>';
   return h;
