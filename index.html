@@ -1547,24 +1547,33 @@ function growthTrend(id){
   var hHeld=(hd<10&&hBand<1);
   return {prev:a,last:b,flag:(wDown&&hHeld),wd:wd,hd:hd,wBand:wBand,hBand:hBand,n:pts.length};
 }
+function trendArrow(d){
+  var up='<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V6M6 12l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var dn='<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v14M6 12l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var inner='',lbl='';
+  if(d>0.5){inner=dn;lbl='نازل';}
+  else if(d<-0.5){inner=up;lbl='طالع';}
+  return '<span role="img" aria-label="'+lbl+'" title="'+lbl+'" style="display:inline-block;width:13px;height:13px;line-height:0;vertical-align:-1px;color:'+(lbl==='نازل'?'#c0392b':(lbl==='طالع'?'#1e8e3e':'transparent'))+'">'+inner+'</span>';
+}
 function growthTrendCard(id){
   var t=growthTrend(id);if(!t)return '';
-  var h='<div class="card"><div class="row"><b>\u0627\u0644\u0648\u0632\u0646 \u0648\u0627\u0644\u0637\u0648\u0644 \u0628\u0627\u0644\u0645\u0626\u064a\u0646</b><span class="muted" style="font-size:12px">\u0622\u062e\u0631 \u0632\u064a\u0627\u0631\u062a\u064a\u0646 \u0641\u064a\u0647\u0645\u0627 \u0627\u0644\u0642\u064a\u0627\u0633\u064a\u0646</span></div>'+
+  var h='<div class="card"><div class="row"><b>الوزن والطول بالمئين</b><span class="muted" style="font-size:12px">آخر زيارتين فيهما القياسين</span></div>'+
    '<div style="display:flex;gap:8px;margin-top:8px">';
-  [['\u0627\u0644\u0632\u064a\u0627\u0631\u0629 \u0627\u0644\u0633\u0627\u0628\u0642\u0629',t.prev],['\u0622\u062e\u0631 \u0632\u064a\u0627\u0631\u0629',t.last]].forEach(function(x){
+  [['الزيارة السابقة',t.prev],['آخر زيارة',t.last]].forEach(function(x,i){
+    var ar=(i===1)?trendArrow(t.wd):'';
     h+='<div style="flex:1;border:1px solid #cfd8dc;border-radius:10px;padding:8px;text-align:center">'+
-      '<div class="muted" style="font-size:12px">'+x[0]+' \u00b7 '+fdate(x[1].v.date)+'</div>'+
-      '<div style="margin-top:5px">\u0627\u0644\u0648\u0632\u0646 <b>'+pctAr(x[1].w)+'</b></div>'+
-      '<div>\u0627\u0644\u0637\u0648\u0644 <b>'+pctAr(x[1].h)+'</b></div></div>';
+      '<div class="muted" style="font-size:12px">'+x[0]+' · '+fdate(x[1].v.date)+'</div>'+
+      '<div style="margin-top:5px">الوزن <b>'+pctAr(x[1].w)+'</b>'+ar+'</div>'+
+      '<div>الطول <b>'+pctAr(x[1].h)+'</b></div></div>';
   });
   h+='</div>';
   if(t.flag){
-    var hTxt=(t.hd<=0.5?'\u062b\u0627\u0628\u062a \u0639\u0646\u062f '+pctAr(t.last.h):'\u0637\u0644\u0639 \u0645\u0646 '+pctAr(t.prev.h)+' \u0644\u0640 '+pctAr(t.last.h));
+    var hTxt=(t.hd<=0.5?'ثابت عند '+pctAr(t.last.h):'طلع من '+pctAr(t.prev.h)+' لـ '+pctAr(t.last.h));
     h+='<div style="margin-top:9px;border:1.5px solid #c0392b;background:#fff5f5;border-radius:10px;padding:9px">'+
-      '<b style="color:#c0392b">\u0627\u0644\u0648\u0632\u0646 \u0646\u0627\u0632\u0644 \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u0637\u0648\u0644</b>'+
-      '<div style="font-size:14px;margin-top:4px">\u0627\u0644\u0648\u0632\u0646 \u0646\u0632\u0644 \u0645\u0646 '+pctAr(t.prev.w)+' \u0644\u0640 '+pctAr(t.last.w)+' \u0648\u0627\u0644\u0637\u0648\u0644 '+hTxt+' ('+fdate(t.prev.v.date)+' \u2190 '+fdate(t.last.v.date)+'). \u064a\u0639\u0646\u064a \u0627\u0644\u0648\u0632\u0646 \u0628\u064a\u0646\u0632\u0644 \u0628\u0627\u0644\u0646\u0633\u0628\u0629 \u0644\u0637\u0648\u0644\u0647\u060c \u0645\u0634 \u0646\u0645\u0648 \u0628\u0637\u064a\u0621 \u0639\u0627\u062f\u064a.</div></div>';
+      '<b style="color:#c0392b">الوزن نازل مقابل الطول</b>'+
+      '<div style="font-size:14px;margin-top:4px">الوزن نزل من '+pctAr(t.prev.w)+' لـ '+pctAr(t.last.w)+' والطول '+hTxt+' ('+fdate(t.prev.v.date)+' ← '+fdate(t.last.v.date)+'). يعني الوزن بينزل بالنسبة لطوله، مش نمو بطيء عادي.</div></div>';
   } else {
-    h+='<div class="muted" style="font-size:12px;margin-top:7px">\u0645\u0641\u064a\u0634 \u0646\u0632\u0648\u0644 \u0644\u0644\u0648\u0632\u0646 \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u0637\u0648\u0644 \u0628\u064a\u0646 \u0627\u0644\u0632\u064a\u0627\u0631\u062a\u064a\u0646.</div>';
+    h+='<div class="muted" style="font-size:12px;margin-top:7px">مفيش نزول للوزن مقابل الطول بين الزيارتين.</div>';
   }
   h+='</div>';
   return h;
