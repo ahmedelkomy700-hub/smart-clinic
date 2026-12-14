@@ -1,6 +1,8 @@
-const CACHE = 'smartclinic-v4';
-const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon-180.png', 'favicon-32.png',
-  './g/c_f0.jpg', './g/c_fhc.jpg', './g/c_f2.jpg', './g/c_m0.jpg', './g/c_mhc.jpg', './g/c_m2.jpg', './g/c_b0.jpg'];
+const CACHE = 'smartclinic-v5';
+/* Charts are NOT precached: each one is fetched the first time its card opens,
+   then kept in this cache. Precaching all of them cost ~2.3 MB on every cache
+   bump, on a phone, before the doctor had looked at a single chart. */
+const FILES = ['./index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon-180.png', 'favicon-32.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
 });
