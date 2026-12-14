@@ -1023,16 +1023,16 @@ function vsDel(id){if(!confirm('حذف هذا التطعيم من الجدول؟
 function vsAdd(){db.vsched.push({id:'u'+uid(),name:'تطعيم جديد',m:0});save();vaccSched()}
 function vsReset(){if(!confirm('استبدال الجدول بالجدول الأصلي؟ تعديلاتك على الجدول ستضيع.'))return;db.vsched=DEFSCHED.map(function(x){return{id:x[0],name:x[1],m:x[2]}});save();vaccSched()}
 var CHART={
- f_h_0:{img:'g/c_f0.jpg',pg:10,box:[0,0,1100,1581],x0:141.22,xs:34.358,y0:1376.65,ys:12.9893,lo:0,hi:24,ttl:'الطول حسب العمر - بنات، من الولادة إلى ٢٤ شهر'},
- f_w_0:{img:'g/c_f0.jpg',pg:10,box:[0,0,1100,1581],x0:141.22,xs:34.358,y0:1510.25,ys:65.6865,lo:0,hi:24,ttl:'الوزن حسب العمر - بنات، من الولادة إلى ٢٤ شهر'},
- f_c_0:{img:'g/c_fhc.jpg',pg:11,box:[350,515,1620,1450],x0:438,xs:44.83,y0:2743,ys:40.75,lo:0,hi:24,ttl:'محيط الرأس حسب العمر - بنات، من الولادة إلى ٢٤ شهر'},
- f_h_2:{img:'g/c_f2.jpg',pg:12,box:[0,0,1100,1470],x0:50.763,xs:3.64292,y0:1747.059,ys:8.22111,lo:24,hi:240,ttl:'الطول حسب العمر - بنات، ٢ إلى ٢٠ سنة'},
- f_w_2:{img:'g/c_f2.jpg',pg:12,box:[0,0,1100,1470],x0:50.763,xs:3.64292,y0:1455.6,ys:8.2021,lo:24,hi:240,ttl:'الوزن حسب العمر - بنات، ٢ إلى ٢٠ سنة'},
- m_h_0:{img:'g/c_b0.jpg',pg:17,box:[0,0,1100,1581],x0:142.70,xs:34.38,y0:1357.34,ys:12.7595,lo:0,hi:24,ttl:'الطول حسب العمر - أولاد، من الولادة إلى ٢٤ شهر'},
- m_w_0:{img:'g/c_b0.jpg',pg:17,box:[0,0,1100,1581],x0:142.70,xs:34.38,y0:1495.34,ys:66.0218,lo:0,hi:24,ttl:'الوزن حسب العمر - أولاد، من الولادة إلى ٢٤ شهر'},
- m_c_0:{img:'g/c_mhc.jpg',pg:18,box:[330,480,1630,1465],x0:408,xs:47.17,y0:2835,ys:43.00,lo:0,hi:24,ttl:'محيط الرأس حسب العمر - أولاد، من الولادة إلى ٢٤ شهر'},
- m_h_2:{img:'g/c_m2.jpg',pg:19,box:[0,0,1100,1470],x0:73.8,xs:3.717,y0:1765.6,ys:8.384,lo:24,hi:240,ttl:'الطول حسب العمر - أولاد، ٢ إلى ٢٠ سنة'},
- m_w_2:{img:'g/c_m2.jpg',pg:19,box:[0,0,1100,1470],x0:73.8,xs:3.717,y0:1485.5,ys:8.601,lo:24,hi:240,ttl:'الوزن حسب العمر - أولاد، ٢ إلى ٢٠ سنة'}
+ f_h_0:{img:'g/c_f0.webp',pg:10,box:[0,0,1100,1581],x0:141.22,xs:34.358,y0:1376.65,ys:12.9893,lo:0,hi:24,ttl:'الطول حسب العمر - بنات، من الولادة إلى ٢٤ شهر'},
+ f_w_0:{img:'g/c_f0.webp',pg:10,box:[0,0,1100,1581],x0:141.22,xs:34.358,y0:1510.25,ys:65.6865,lo:0,hi:24,ttl:'الوزن حسب العمر - بنات، من الولادة إلى ٢٤ شهر'},
+ f_c_0:{img:'g/c_fhc.webp',pg:11,box:[350,515,1620,1450],x0:438,xs:44.83,y0:2743,ys:40.75,lo:0,hi:24,ttl:'محيط الرأس حسب العمر - بنات، من الولادة إلى ٢٤ شهر'},
+ f_h_2:{img:'g/c_f2.webp',pg:12,box:[0,0,1100,1470],x0:50.763,xs:3.64292,y0:1747.059,ys:8.22111,lo:24,hi:240,ttl:'الطول حسب العمر - بنات، ٢ إلى ٢٠ سنة'},
+ f_w_2:{img:'g/c_f2.webp',pg:12,box:[0,0,1100,1470],x0:50.763,xs:3.64292,y0:1455.6,ys:8.2021,lo:24,hi:240,ttl:'الوزن حسب العمر - بنات، ٢ إلى ٢٠ سنة'},
+ m_h_0:{img:'g/c_b0.webp',pg:17,box:[0,0,1100,1581],x0:142.70,xs:34.38,y0:1357.34,ys:12.7595,lo:0,hi:24,ttl:'الطول حسب العمر - أولاد، من الولادة إلى ٢٤ شهر'},
+ m_w_0:{img:'g/c_b0.webp',pg:17,box:[0,0,1100,1581],x0:142.70,xs:34.38,y0:1495.34,ys:66.0218,lo:0,hi:24,ttl:'الوزن حسب العمر - أولاد، من الولادة إلى ٢٤ شهر'},
+ m_c_0:{img:'g/c_mhc.webp',pg:18,box:[330,480,1630,1465],x0:408,xs:47.17,y0:2835,ys:43.00,lo:0,hi:24,ttl:'محيط الرأس حسب العمر - أولاد، من الولادة إلى ٢٤ شهر'},
+ m_h_2:{img:'g/c_m2.webp',pg:19,box:[0,0,1100,1470],x0:73.8,xs:3.717,y0:1765.6,ys:8.384,lo:24,hi:240,ttl:'الطول حسب العمر - أولاد، ٢ إلى ٢٠ سنة'},
+ m_w_2:{img:'g/c_m2.webp',pg:19,box:[0,0,1100,1470],x0:73.8,xs:3.717,y0:1485.5,ys:8.601,lo:24,hi:240,ttl:'الوزن حسب العمر - أولاد، ٢ إلى ٢٠ سنة'}
 };
 /* ---- growth: AAP book charts (Reference Range Values for Pediatric Care) ---- */
 var GK={w:{t:'الوزن',u:'كجم',f:'weight'},h:{t:'الطول',u:'سم',f:'height'},c:{t:'محيط الرأس',u:'سم',f:'hc'}};
@@ -1138,7 +1138,7 @@ function growth(pid,kind){
   var dots=gDots(c,pts,last,1,GKE[kind].u);
   GZOOM[key]=gDots(c,pts,last,1,GKE[kind].u);GZD[key]={p:pts,l:last,u:GKE[kind].u};
   h+='<div class="card" style="padding:6px"><div style="position:relative" onclick="gZoom(\''+key+'\')">'+
-     '<img src="'+c.img+'" style="width:100%;display:block">'+dots+'</div>'+
+     '<img src="'+c.img+'" decoding="async" style="width:100%;display:block">'+dots+'</div>'+
      '<div class="muted" style="font-size:11px;margin-top:5px" onclick="gSrc(\''+key+'\')">من كتاب AAP - صفحة '+arNum(c.pg)+' (اضغط للتفاصيل)</div></div>';
   if(last){
     var band=bandOf(key,last.mo,last.val);
