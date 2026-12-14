@@ -1138,7 +1138,7 @@ function growth(pid,kind){
   var dots=gDots(c,pts,last,1,GKE[kind].u);
   GZOOM[key]=gDots(c,pts,last,1,GKE[kind].u);GZD[key]={p:pts,l:last,u:GKE[kind].u};
   h+='<div class="card" style="padding:6px"><div style="position:relative" onclick="gZoom(\''+key+'\')">'+
-     '<img src="'+c.img+'" decoding="async" style="width:100%;display:block">'+dots+'</div>'+
+     '<img src="'+c.img+'" decoding="async" onerror="chartOffline(this)" style="width:100%;display:block">'+dots+'</div>'+
      '<div class="muted" style="font-size:11px;margin-top:5px" onclick="gSrc(\''+key+'\')">من كتاب AAP - صفحة '+arNum(c.pg)+' (اضغط للتفاصيل)</div></div>';
   if(last){
     var band=bandOf(key,last.mo,last.val);
@@ -1151,6 +1151,13 @@ function growth(pid,kind){
   h+='<div class="muted" style="font-size:12px">المنحنيات المطبوعة في الكتاب. النقطة الحمراء هي آخر قياس مسجل.</div>';
   R(h);
 }
+function chartOffline(img){
+  try{
+    var box=img.parentNode;
+    if(!box)return;
+    box.innerHTML='<div style="padding:26px 14px;text-align:center;font-size:15px;line-height:1.7;color:#546e7a">المنحنى ده مش متخزن على التليفون. افتحه مرة واحدة والنت شغال، وبعدها هيفتح أوفلاين.</div>';
+  }catch(e){}
+}
 function gSrc(key){
   var c=CHART[key];
   alert(c.ttl+'\nمن كتاب AAP: Reference Range Values for Pediatric Care\nصفحة '+c.pg);
@@ -1160,7 +1167,7 @@ function gZoom(key){
   var d=document.createElement('div');
   d.style.cssText='position:fixed;inset:0;background:#111;z-index:9999;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none';
   d.innerHTML='<div id="gzStage" style="position:absolute;left:0;top:0;width:100%;transform-origin:0 0;will-change:transform">'
-    +'<div style="position:relative"><img src="'+c.img+'" style="width:100%;display:block"><div id="gzDots" style="position:absolute;inset:0">'+(GZOOM[key]||'')+'</div></div></div>'
+    +'<div style="position:relative"><img src="'+c.img+'" onerror="chartOffline(this)" style="width:100%;display:block"><div id="gzDots" style="position:absolute;inset:0">'+(GZOOM[key]||'')+'</div></div></div>'
     +'<button id="gzClose" style="position:absolute;top:10px;left:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:20px;line-height:1">\u00d7</button>'
     +'<button id="gzReset" style="position:absolute;top:10px;right:10px;z-index:2;border:0;border-radius:18px;padding:8px 14px;background:rgba(255,255,255,.92);font-size:13px">الصفحة كاملة</button>';
   document.body.appendChild(d);
@@ -2229,5 +2236,27 @@ function reqReject(id){
 
 stack=[home];try{history.replaceState({d:1},'')}catch(e){}home();
 </script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+  var __warmed=false;
+  function warmCharts(){
+    try{
+      if(__warmed||navigator.onLine===false)return;
+      __warmed=true;
+      navigator.serviceWorker.ready.then(function(reg){
+        var w=reg.active||navigator.serviceWorker.controller;
+        if(w&&w.postMessage)w.postMessage({type:'warm-charts'});
+      }).catch(function(){__warmed=false});
+    }catch(e){}
+  }
+  function whenIdle(fn){
+    if(window.requestIdleCallback)window.requestIdleCallback(function(){setTimeout(fn,1200)},{timeout:5000});
+    else setTimeout(fn,4000);
+  }
+  if(document.readyState==='complete')whenIdle(warmCharts);
+  else window.addEventListener('load',function(){whenIdle(warmCharts)});
+  window.addEventListener('online',function(){__warmed=false;whenIdle(warmCharts)});
+}
+</script>
 <!-- web build 3 --></body></html>
